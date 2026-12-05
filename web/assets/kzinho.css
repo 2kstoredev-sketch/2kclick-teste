@@ -52,3 +52,17 @@
 .kz-chip.kz-suporte::before{display:none}
 @media(max-width:760px){.kzinho-bot{width:74px}.kzinho-balao{max-width:215px;font-size:13.5px}}
 @media print{.kzinho,.kzinho-controles{display:none!important}}
+
+/* ----- K'Zinho GLOBAL nos painéis (lojista/revenda) -----
+   Engrenagem + painel de opções dentro do próprio widget; aba
+   densa/pequena encolhe o mascote; pulso discreto do minimizado. */
+.kz-engrenagem{width:30px;height:30px;border-radius:50%;border:1px solid #d3cde1;background:#fff;color:#382569;font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);line-height:1;padding:0}
+.kz-painel{display:flex;flex-direction:column;gap:6px;background:#fff;color:#241843;border:1px solid #d3cde1;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:10px;min-width:208px}
+.kz-painel[hidden]{display:none}
+.kz-painel .kz-painel-titulo{font-weight:700;font-size:13px}
+.kz-painel .kz-chip{align-self:flex-start}
+.kzinho.kz-denso .kzinho-bot{width:56px}
+.kzinho.kz-denso .kzinho-balao{max-width:215px}
+.kzinho.kz-pulso .kzinho-bot{animation:kzPulsoKC .9s ease 2}
+@keyframes kzPulsoKC{0%,100%{transform:scale(1)}50%{transform:scale(1.13)}}
+@media print{.kz-engrenagem,.kz-painel{display:none!important}}
