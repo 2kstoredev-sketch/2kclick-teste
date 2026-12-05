@@ -1,0 +1,27 @@
+# 2Kclick como serviço do Linux (systemd).
+# Copie para /etc/systemd/system/2kclick.service, ajuste os caminhos e rode:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now 2kclick
+[Unit]
+Description=2Kclick - catálogo e cardápio digital K'INFOR
+After=network.target
+
+[Service]
+User=kinfor
+WorkingDirectory=/opt/2kclick
+ExecStart=/usr/bin/node servidor/servidor.js
+Environment=PORTA=3000
+Environment=HOST=127.0.0.1
+Environment=BANCO=/opt/2kclick/dados/2kclick.db
+Environment=BACKUP_HORAS=12,23
+Environment=HTTPS=1
+Environment=PROXY=1
+Environment=NODE_NO_WARNINGS=1
+Environment=URL_PUBLICA=https://2kclick.com.br
+# WhatsApp (API oficial da Meta). Sem estas duas linhas, os avisos ficam no modo manual. Ver docs/WHATSAPP.md
+#Environment=WA_TOKEN=
+#Environment=WA_TELEFONE_ID=
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR Code · 2Kclick</title>
+<link rel="icon" href="/assets/mascote.png">
+<link rel="stylesheet" href="/assets/kc.css">
+<link rel="stylesheet" href="/assets/qr.css">
+</head>
+<body class="pagina-qr">
+<div class="barra-qr">
+  <button class="btn" id="voltar">Voltar</button>
+  <span class="espaco"></span>
+  <label class="campo" style="flex-direction:row;align-items:center;gap:8px">Cópias por folha
+    <select id="copias"><option value="1">1</option><option value="2">2</option><option value="4">4</option><option value="8">8 (comanda/cartão)</option></select></label>
+  <button class="btn" id="baixar">Baixar imagem</button>
+  <button class="btn prim" id="imprimir">Imprimir</button>
+</div>
+<main id="folha" class="folha"></main>
+<script src="/assets/base.js"></script>
+<script src="/assets/qrcode.js"></script>
+<script src="/assets/qr.js"></script>
+</body>
+</html>

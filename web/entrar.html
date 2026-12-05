@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrar · 2Kclick</title>
+<link rel="icon" href="/assets/mascote.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#2a0032">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="2Kclick">
+<link rel="stylesheet" href="/assets/kc.css">
+</head>
+<body>
+<main class="entrar">
+  <div>
+    <form class="cartao" id="form" novalidate>
+      <div id="marca" style="margin-bottom:18px"></div>
+      <h1 class="titulo" style="font-size:22px">Entrar</h1>
+      <p class="sub">Painel da revenda K'INFOR ou painel da sua loja.</p>
+      <label class="campo">E-mail<input id="email" type="email" autocomplete="username" required></label><br>
+      <label class="campo">Senha<input id="senha" type="password" autocomplete="current-password" required></label><br>
+      <button class="btn prim" style="width:100%" id="entrar">Entrar</button>
+      <p class="sub" style="font-size:13px;margin:14px 0 0">Esqueceu a senha? Peça uma nova ao suporte K'INFOR pelo WhatsApp (85) 98765-3651.</p>
+    </form>
+    <div id="propaganda" style="width:min(420px,100%)"></div>
+  </div>
+</main>
+<script src="/assets/base.js"></script>
+<script src="/assets/entrar.js"></script>
+</body>
+</html>

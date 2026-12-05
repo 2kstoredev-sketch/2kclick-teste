@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2Kclick · Demonstração K'INFOR</title>
+<link rel="icon" href="assets/mascote.png">
+<link rel="stylesheet" href="assets/kc.css">
+</head>
+<body>
+<header class="topo">
+  <div id="marca"></div>
+  <nav aria-label="Aparência">
+    <button id="tAnim" title="Ligar ou desligar animações">Animações</button>
+    <button id="tMasc" title="Mostrar ou esconder o robô">Robô</button>
+  </nav>
+</header>
+<main class="painel">
+  <h1 class="titulo">Seu delivery, sua marca, sem comissão.</h1>
+  <p class="sub">Demonstração inicial do 2Kclick, o catálogo e cardápio digital da K'INFOR. Tudo funciona neste navegador: faça um pedido na loja e veja ele chegar no painel.</p>
+  <div class="mosaico" id="mosaico"></div>
+
+  <h2 style="margin:28px 0 10px;font-size:18px">Lojas de exemplo</h2>
+  <div class="lojas" id="lojas"></div>
+
+  <div class="cartao" style="margin-top:22px">
+    <h3 style="margin-top:0">Como testar em 1 minuto</h3>
+    <ol style="margin:0;padding-left:20px;line-height:1.8">
+      <li>Abra o <b>Painel do lojista</b> da Pizzaria Bella Massa numa aba.</li>
+      <li>Em outra aba, abra a <b>Loja do cliente</b>, monte uma pizza meio a meio e finalize (cupom <b>BEMVINDO10</b>).</li>
+      <li>O pedido chega no painel com aviso sonoro. Avance as etapas e veja a tela do cliente mudar sozinha.</li>
+      <li>No <b>Painel da revenda</b>, mude uma loja para Inadimplente: a vitrine dela sai do ar.</li>
+    </ol>
+    <p style="margin:14px 0 0"><button class="btn perigo peq" id="reiniciar">Apagar testes e voltar aos dados de exemplo</button></p>
+  </div>
+</main>
+<div id="rodape"></div>
+<script src="assets/seed.js"></script>
+<script src="assets/kc.js"></script>
+<script>
+'use strict';
+(() => {
+  const { $, esc, icone } = KC;
+  KC.aparencia();
+  $('#marca').innerHTML = KC.marca();
+  const dados = KC.carregar();
+  const primeira = dados.lojas[0].slug;
+  $('#mosaico').innerHTML = [
+    ['loja.html?loja=' + primeira, 'loja', 'Loja do cliente', 'O que o consumidor vê: vitrine, sacola, entrega, cupom e acompanhamento.'],
+    ['painel.html?loja=' + primeira, 'painel', 'Painel do lojista', 'Pedidos em quadro com aviso sonoro, cardápio, taxas, cupons e relatórios.'],
+    ['revenda.html', 'revenda', 'Painel da revenda', 'Todas as lojas da K\'INFOR, com status, planos e checagem de cadastro.']
+  ].map(([href, ic, t, d]) => `<a class="bloco" href="${href}">${icone(ic)}<div><h2>${t}</h2><p>${d}</p></div></a>`).join('');
+  $('#lojas').innerHTML = dados.lojas.map(l => `<article class="loja-linha" style="grid-template-columns:56px 1fr auto">
+    <div class="logo" style="background:${esc(l.cor1)}">${esc(KC.iniciais(l.nome))}</div>
+    <div><h3>${esc(l.nome)}</h3><div class="meta">${esc(l.segmento)} · ${esc(l.cidade)}</div></div>
+    <div class="acoes"><a class="btn peq" href="loja.html?loja=${l.slug}">${icone('olho')} Loja</a><a class="btn peq" href="painel.html?loja=${l.slug}">${icone('painel')} Painel</a></div></article>`).join('');
+  $('#rodape').innerHTML = KC.rodape();
+  const rotulos = () => {
+    const r = document.documentElement.dataset;
+    $('#tAnim').textContent = 'Animações: ' + (r.animacoes === 'on' ? 'ligadas' : 'desligadas');
+    $('#tMasc').textContent = 'Robô: ' + (r.mascote === 'on' ? 'visível' : 'escondido');
+  };
+  $('#tAnim').onclick = () => { KC.alternar('animacoes'); rotulos(); };
+  $('#tMasc').onclick = () => { KC.alternar('mascote'); rotulos(); };
+  rotulos();
+  $('#reiniciar').onclick = () => { KC.reiniciar(); KC.aviso('Dados de exemplo restaurados.'); setTimeout(() => location.reload(), 700); };
+  KC.mascote([
+    'Oi! Eu sou o robô da K\'INFOR. Vou te mostrar o 2Kclick.',
+    'Comece pela Loja do cliente: monte uma pizza meio a meio e faça o pedido.',
+    'Em computador fraco dá para desligar as animações aqui em cima.'
+  ]);
+})();
+</script>
+</body>
+</html>

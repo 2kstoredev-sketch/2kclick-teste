@@ -1,0 +1,42 @@
+/* 2Kclick — página do QR Code para imprimir (mesa, balcão, vitrine, sacola de entrega). */
+body.pagina-qr{background:#e9e9ef;color:#1d1d24;font-family:"Segoe UI",system-ui,-apple-system,sans-serif}
+.barra-qr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:#2a0032;color:#fff;position:sticky;top:0;z-index:5}
+.barra-qr .campo{color:#fff}
+.barra-qr select{background:#22002a;color:#fff;border:1px solid #5d2b70;border-radius:8px;padding:6px 8px}
+.folha{width:210mm;min-height:297mm;margin:16px auto;background:#fff;display:grid;gap:0;box-shadow:0 6px 24px #0002}
+.folha.c1{grid-template-columns:1fr}
+.folha.c2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+.folha.c4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.placa{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10mm;border:1px dashed #ccd;gap:4mm;--cor:#5b0fa0}
+.placa .topo-placa{width:100%;border-radius:6mm;background:var(--cor);color:#fff;padding:5mm 6mm}
+.placa h1{margin:0;font-size:26pt;line-height:1.1}
+.c4 .placa h1{font-size:15pt}
+.placa .chamada{font-size:16pt;font-weight:700;margin:0}
+.c4 .placa .chamada{font-size:11pt}
+.placa .qr{width:120mm;max-width:100%}
+.c2 .placa .qr{width:85mm}
+.c4 .placa .qr{width:62mm}
+.placa .qr svg{display:block;width:100%;height:auto}
+.placa .link{font-size:11pt;color:#4b4e63;word-break:break-all}
+.c4 .placa .link{font-size:8pt}
+.placa .passos-qr{display:flex;gap:6mm;justify-content:center;font-size:11pt;color:#3a3b48}
+.c4 .placa .passos-qr{display:none}
+.placa .kinfor{display:flex;align-items:center;gap:3mm;font-size:9pt;color:#6b6e80}
+.placa .kinfor img{height:10mm}
+@media print{
+  @page{size:A4;margin:0}
+  body.pagina-qr{background:#fff}
+  .barra-qr,.mascote,.toast{display:none!important}
+  .folha{margin:0;box-shadow:none;width:210mm;height:297mm}
+  .placa{border-color:#ddd}
+}
+@media screen and (max-width:820px){.folha{width:100%;min-height:0;zoom:.45}}
+.placa .logo-placa{display:block;max-height:22mm;max-width:60%;margin:0 auto 2mm;object-fit:contain}
+.placa .mesa-placa{font-size:30pt;font-weight:900;letter-spacing:.05em;text-align:center;color:var(--cor);margin:2mm 0}
+.placa .contato-placa{font-size:12pt;margin:0}.c4 .placa .contato-placa{font-size:8.5pt}
+/* 8 por folha: cartão de comanda (cortar e plastificar) */
+.folha.c8{grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,1fr)}
+.c8 .placa{padding:3mm 5mm;gap:1.5mm}.c8 .placa .topo-placa{padding:2mm 3mm;border-radius:3mm}.c8 .placa h1{font-size:11pt}.c8 .placa .logo-placa{max-height:9mm;margin-bottom:1mm}
+.c8 .placa .mesa-placa{font-size:16pt;margin:0}.c8 .placa .chamada{font-size:8.5pt}.c8 .placa .qr{width:34mm}.c8 .placa .passos-qr{display:none}.c8 .placa .link{font-size:7pt}.c8 .placa .contato-placa{font-size:7pt}
+.c8 .placa .kinfor{font-size:6pt;gap:1.5mm}.c8 .placa .kinfor img{height:5mm}
+@media print{.folha{break-after:page}}
