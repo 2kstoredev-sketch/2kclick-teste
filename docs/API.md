@@ -4,7 +4,7 @@ Para PDVs, ERPs e sistemas de entrega receberem os pedidos do cardápio digital 
 
 - Endereço: `https://SEU-DOMINIO/api/v1`
 - Formato: JSON em UTF-8. Valores em **centavos** (1290 = R$ 12,90). Datas em ISO 8601 (UTC).
-- Suporte K'INFOR: (85) 98765-3651 · www.kinfor.com.br
+- Suporte K'INFOR: (85) 99698-9287 · www.kinfor.com.br
 
 ## 1. Chave de acesso
 

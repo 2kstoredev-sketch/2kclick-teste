@@ -3,7 +3,7 @@
 'use strict';
 const KC = (() => {
   const VERSAO = '0.15.0';
-  const SUPORTE = { whatsapp: '5585987653651', telefone: '(85) 98765-3651', horario: 'todos os dias, das 7h às 23h40', site: 'https://www.kinfor.com.br' };
+  const SUPORTE = { whatsapp: '5585996989287', telefone: '(85) 99698-9287', horario: 'todos os dias, das 7h às 23h40', site: 'https://www.kinfor.com.br' };
 
   const brl = c => (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));

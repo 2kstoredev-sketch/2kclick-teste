@@ -991,7 +991,7 @@
         <span class="espaco"></span><button class="btn peq" id="relCsv" disabled>${icone('baixar')} Baixar planilha (CSV)</button></div>
       <div id="rel"><p class="sub">Carregando o relatório…</p></div>
       ${KC.propaganda()}
-      ${KC.propaganda('Suporte K\'INFOR todos os dias', 'Dúvida no 2Kclick? Chame no WhatsApp (85) 98765-3651, das 7h às 23h40.')}`;
+      ${KC.propaganda('Suporte K\'INFOR todos os dias', 'Dúvida no 2Kclick? Chame no WhatsApp (85) 99698-9287, das 7h às 23h40.')}`;
   }
   const barras = obj => { const arr = Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 8), max = arr.length ? arr[0][1] : 1;
     return arr.length ? `<div class="barras">${arr.map(([n, v]) => `<div class="barra"><span>${esc(n)}</span><i style="width:${Math.max(4, v / max * 100)}%"></i><b>${brl(v)}</b></div>`).join('')}</div>` : '<p class="sub">Sem vendas no período.</p>'; };

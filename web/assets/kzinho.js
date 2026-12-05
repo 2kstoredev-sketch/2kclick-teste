@@ -54,14 +54,14 @@ const kzDicas = [
  {t:'Oi! Eu sou o K’Zinho, seu ajudante! Toque em mim que eu te mostro os caminhos.', emote:'aceno'},
  {t:'Entre com o e-mail e a senha que a K’INFOR passou para você.', emote:'apontar', alvo:'#email'},
  {t:'É a revenda K’INFOR ou a sua loja? Os dois entram por aqui — depois do login, eu levo você ao painel certo.', emote:'pensar'},
- {t:'Esqueceu a senha? Peça uma nova ao suporte K’INFOR pelo WhatsApp (85) 98765-3651.', emote:'apontar', alvo:'#senha'},
+ {t:'Esqueceu a senha? Peça uma nova ao suporte K’INFOR pelo WhatsApp (85) 99698-9287.', emote:'apontar', alvo:'#senha'},
  {t:'Ainda não tem a sua loja? Na página inicial, toque em “Quero uma loja” e fale com a K’INFOR.', emote:'rir'},
  {t:'Quer ver como funciona? Na demonstração você faz um pedido de teste e vê ele chegar no painel da loja — igualzinho ao pedido de verdade!', emote:'comemorar'},
  {t:'Travou em alguma coisa? Toque em “Chamar o suporte” aqui embaixo que eu já levo a mensagem prontinha para a K’Infor.', emote:'comemorar'}
 ];
 const kzProblemas = [
  {id:'entrar', rotulo:'Não consigo entrar', dica:'Confere comigo: o e-mail é o mesmo que a K’INFOR cadastrou para a sua loja ou revenda? E veja se o Caps Lock está ligado, porque a senha diferencia maiúsculas de minúsculas!'},
- {id:'senha', rotulo:'Esqueci a senha', dica:'A senha nova é com o suporte K’INFOR: chama no WhatsApp (85) 98765-3651 que a equipe gera outra para você.'},
+ {id:'senha', rotulo:'Esqueci a senha', dica:'A senha nova é com o suporte K’INFOR: chama no WhatsApp (85) 99698-9287 que a equipe gera outra para você.'},
  {id:'demo', rotulo:'Quero ver a demonstração', dica:'Na demonstração você monta um pedido de teste no cardápio e vê ele cair no painel da loja, igual ao pedido de verdade. Quer abrir agora?', demo:true},
  {id:'outro', rotulo:'Outro problema', dica:''}
 ];
@@ -226,7 +226,7 @@ function kzContexto(problema, erro) {
  return linhas.join('\n');
 }
 function kzMensagemSuporte(problema, erro) {
- return 'https://wa.me/5585987653651?text=' + encodeURIComponent(kzContexto(problema, erro));
+ return 'https://wa.me/5585996989287?text=' + encodeURIComponent(kzContexto(problema, erro));
 }
 function kzAbrirSuporte() {
  if (kzPrefs.ajuda !== 'on') { kzPrefs.ajuda = 'on'; kzGravarPref(kzChaves.ajuda, 'on'); kzAplicarPrefs(); }
@@ -567,7 +567,7 @@ const kzContextosKC = {
     {t:'Mantenha o WhatsApp da loja atualizado: é nele que chegam os avisos importantes.',emote:'apontar'},
     {t:'O ajuste global de animações do 2Kclick também me deixa mais quietinho, se preferir.',emote:'pensar'}],
    problemas:[
-    {id:'senha',rotulo:'Quero trocar a senha',dica:'A troca de senha da conta é feita com o suporte K’Infor pelo WhatsApp (85) 98765-3651 — a equipe gera uma nova para você.'},
+    {id:'senha',rotulo:'Quero trocar a senha',dica:'A troca de senha da conta é feita com o suporte K’Infor pelo WhatsApp (85) 99698-9287 — a equipe gera uma nova para você.'},
     {id:'dados',rotulo:'Dados da conta errados',dica:'Anote o que está errado e chame o suporte com o contexto daqui — dados de cadastro da conta são ajustados pela K’Infor.'},
     {id:'outro',rotulo:'Outro problema',dica:''}]}
  },
@@ -608,7 +608,7 @@ const kzContextosKC = {
    dicas:[
     {t:'Mantenha seu WhatsApp atualizado: é por ele que a K’Infor fala com a revenda.',emote:'apontar'}],
    problemas:[
-    {id:'senha',rotulo:'Quero trocar a senha',dica:'A troca de senha é feita com o suporte K’Infor pelo WhatsApp (85) 98765-3651 — a equipe gera uma nova para você.'},
+    {id:'senha',rotulo:'Quero trocar a senha',dica:'A troca de senha é feita com o suporte K’Infor pelo WhatsApp (85) 99698-9287 — a equipe gera uma nova para você.'},
     {id:'dados',rotulo:'Dados da conta errados',dica:'Anote o que está errado e chame o suporte com o contexto daqui.'},
     {id:'outro',rotulo:'Outro problema',dica:''}]}
  }
