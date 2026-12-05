@@ -8,7 +8,7 @@
   const destino = u => {
     const volta = KC.param('volta');
     if (volta && volta.startsWith('/') && !volta.startsWith('//')) return volta;
-    return u.papel === 'revenda' ? '/revenda' : '/painel';
+    return u.papel === 'revenda' ? 'revenda.html' : 'painel.html';
   };
   // Já entrou? Vai direto.
   fetch('/api/eu', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(d => { if (d) location.href = destino(d.usuario); }).catch(() => {});

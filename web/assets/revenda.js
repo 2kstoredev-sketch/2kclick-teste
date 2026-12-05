@@ -4,7 +4,7 @@
   const { $, $$, brl, esc, icone } = KC;
   KC.aparencia();
   const app = $('#app');
-  $('#marca').innerHTML = KC.marca('Painel da revenda', '/revenda');
+  $('#marca').innerHTML = KC.marca('Painel da revenda', 'revenda.html');
   const STATUS = { implantacao: 'Em implantação', ativa: 'Ativa', suspensa: 'Suspensa', inadimplente: 'Inadimplente', cancelada: 'Cancelada' };
   const NIVEL = { sistema: 'Falha do sistema', uso: 'Engano de uso', tela: 'Falha na tela' };
   let aba = location.hash.slice(1) || 'lojas', dados = null, eu = null;
@@ -90,9 +90,9 @@
       ${l.problemas.length ? `<div class="cartao" style="border-color:#8a6d1f;padding:10px 12px;margin-bottom:12px"><b style="color:var(--aviso)">Para corrigir</b><ul class="problemas">${l.problemas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
       <div class="acoes-grandes">
         <a class="acao-g" href="/loja/${esc(l.slug)}" target="_blank" rel="noopener">${icone('olho')}<span>Ver loja</span></a>
-        <a class="acao-g" href="/painel?loja=${l.id}#pedidos">${icone('painel')}<span>Pedidos</span></a>
-        <a class="acao-g" href="/painel?loja=${l.id}#cardapio">${icone('lapis')}<span>Cardápio</span></a>
-        <a class="acao-g" href="/painel?loja=${l.id}#loja">${icone('loja')}<span>Dados da loja</span></a>
+        <a class="acao-g" href="painel.html?loja=${l.id}#pedidos">${icone('painel')}<span>Pedidos</span></a>
+        <a class="acao-g" href="painel.html?loja=${l.id}#cardapio">${icone('lapis')}<span>Cardápio</span></a>
+        <a class="acao-g" href="painel.html?loja=${l.id}#loja">${icone('loja')}<span>Dados da loja</span></a>
         <a class="acao-g" href="https://wa.me/${KC.esc(String(l.whatsapp).replace(/\D/g, '').length >= 10 ? '55' + String(l.whatsapp).replace(/\D/g, '') : '')}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${icone('zap')}<span>WhatsApp do lojista</span></a>
         <button class="acao-g" data-acao="link">${icone('link')}<span>Link e QR Code</span></button>
         <button class="acao-g" data-acao="acesso">${icone('chave')}<span>Acesso${l.acesso ? '' : ' (criar)'}</span></button>
@@ -220,7 +220,7 @@
     app.innerHTML = `<h1 class="titulo">Registro de erros</h1>
       <p class="sub"><b class="nivel-sistema">Falha do sistema</b> e <b class="nivel-tela">falha na tela</b> são para corrigir no programa: copie e mande para análise.
       <b class="nivel-uso">Engano de uso</b> mostra onde os usuários mais erram; a mensagem que eles viram já explica como corrigir.</p>
-      <div class="linha" style="margin-bottom:12px"><button class="btn peq" id="copiarTudo">Copiar todos</button><a class="btn peq" href="${todos ? '/revenda#erros' : '/revenda?todos=1#erros'}">${todos ? 'Só os não resolvidos' : 'Ver também os resolvidos'}</a></div>
+      <div class="linha" style="margin-bottom:12px"><button class="btn peq" id="copiarTudo">Copiar todos</button><a class="btn peq" href="${todos ? 'revenda.html#erros' : 'revenda.html?todos=1#erros'}">${todos ? 'Só os não resolvidos' : 'Ver também os resolvidos'}</a></div>
       ${erros.length ? `<div class="cartao" style="padding:0;overflow-x:auto"><table class="tabela"><thead><tr><th>Quando</th><th>Tipo</th><th>Mensagem</th><th>Vezes</th><th></th></tr></thead><tbody>
         ${erros.map(e => `<tr><td style="white-space:nowrap">${KC.dataHora(e.ultimo)}</td><td class="nivel-${esc(e.nivel)}" style="white-space:nowrap">${NIVEL[e.nivel]}</td>
           <td><b>${esc(e.mensagem)}</b><div class="sub" style="margin:2px 0 0;font-size:12px">${esc(e.origem)}${e.loja ? ' · ' + esc(e.loja) : ''}${e.usuario ? ' · ' + esc(e.usuario) : ''}</div>
@@ -296,7 +296,7 @@
   let robo;
   (async () => {
     try { eu = (await KC.api('GET', '/api/eu')).usuario; } catch (e) { KC.mostrarErro(e); return; }
-    if (eu.papel !== 'revenda') { location.href = '/painel'; return; }
+    if (eu.papel !== 'revenda') { location.href = 'painel.html'; return; }
     robo = KC.mascote(['Bem-vindo ao painel da revenda K\'INFOR!', 'Crie a loja, depois o acesso do lojista, e mande o link para o cliente.',
       'Em Erros você vê e copia tudo o que deu errado, com o código para corrigir.', 'Em Backups dá para fazer uma cópia do banco agora e baixar.']);
     desenhar();

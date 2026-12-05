@@ -16,7 +16,7 @@
       <div class="passos-qr"><span>1. Abra a câmera</span><span>2. Toque no link</span><span>3. Escolha e peça</span></div>
       ${m ? `<div class="link">${m.tipo === 'comanda' ? 'Guarde esta comanda e entregue no caixa ao pagar' : 'Sem garçom: o pedido vai direto para a cozinha'}</div>` : `<div class="link">${esc(url.replace(/^https?:\/\//, ''))}</div>`}
       ${foneDa(loja.whatsapp) ? `<div class="contato-placa">Ajuda, dúvidas ou chamar o atendente: <b>WhatsApp ${esc(foneDa(loja.whatsapp))}</b></div>` : ''}
-      <div class="kinfor"><img src="/assets/kinfor-banner.jpg" alt="K'INFOR"><span>Cardápio digital 2Kclick · K'INFOR ${esc(KC.SUPORTE.telefone)}</span></div>
+      <div class="kinfor"><img src="assets/kinfor-banner.jpg" alt="K'INFOR"><span>Cardápio digital 2Kclick · K'INFOR ${esc(KC.SUPORTE.telefone)}</span></div>
     </section>`; };
   function desenhar() {
     const n = +$('#copias').value, f = $('#folha');
@@ -35,7 +35,7 @@
     a.href = QR.png(soMesas && mesas[0] ? `${location.origin}/m/${mesas[0].token}` : endereco(), 1200); a.download = soMesas && mesas[0] ? `qrcode-${mesas[0].tipo}-${mesas[0].numero}.png` : `qrcode-${slug}.png`;
     document.body.append(a); a.click(); a.remove();
   };
-  $('#voltar').onclick = () => (history.length > 1 ? history.back() : location.assign('/painel'));
+  $('#voltar').onclick = () => (history.length > 1 ? history.back() : location.assign('painel.html'));
 
   (async () => {
     if (!slug) { $('#folha').innerHTML = '<p style="padding:20px">Informe a loja.</p>'; return; }

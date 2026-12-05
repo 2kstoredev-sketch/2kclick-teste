@@ -89,7 +89,7 @@
     const varejo = l.categorias.some(c => c.itens.some(i => i.variacoes));
     const menorTaxa = l.areas.length ? Math.min(...l.areas.map(a => a.taxa)) : 0;
     const destaques = l.categorias.flatMap(c => c.itens).filter(i => i.destaque && !i.indisponivel && temEstoque(i));
-    app.innerHTML = `${BALCAO ? `<div class="faixa-balcao"><b>PDV online</b> · lançando pedido de balcão, WhatsApp ou telefone · <a href="/painel${LOJA_PAINEL ? '?loja=' + encodeURIComponent(LOJA_PAINEL) : ''}">voltar ao painel</a></div>` : ''}
+    app.innerHTML = `${BALCAO ? `<div class="faixa-balcao"><b>PDV online</b> · lançando pedido de balcão, WhatsApp ou telefone · <a href="painel.html${LOJA_PAINEL ? '?loja=' + encodeURIComponent(LOJA_PAINEL) : ''}">voltar ao painel</a></div>` : ''}
       ${MESA ? `<div class="faixa-mesa">${l.autoatendimento ? `<b>${esc(nomeMesa())}</b> · escolha e peça por aqui${l.autoatendimento.entregaNaMesa ? ', a gente leva até você' : ''}. A conta é paga no caixa.${l.autoatendimento.taxaServico ? ` Taxa de serviço de ${l.autoatendimento.taxaPct}%.` : ' Sem taxa de serviço.'}` : `<b>${esc(nomeMesa())}</b> · o pedido pela mesa está desligado agora. Chame um atendente.`}</div>` : ''}
       <div class="capa"${capa(l)}></div>
       <div class="cabeca"><div class="cartao-loja">

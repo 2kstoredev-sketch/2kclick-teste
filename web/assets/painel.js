@@ -8,7 +8,7 @@
   const q = lojaParam ? '?loja=' + encodeURIComponent(lojaParam) : '';
   let loja = null, pedidos = [], eu = null, entregadores = [];
   let aba = location.hash.slice(1) || 'pedidos';
-  $('#marca').innerHTML = KC.marca('Painel do lojista', '/painel' + q);
+  $('#marca').innerHTML = KC.marca('Painel do lojista', 'painel.html' + q);
 
   const COLUNAS = [{ id: 'novo', nome: 'Novos' }, { id: 'preparo', nome: 'Em preparo' }, { id: 'saida', nome: 'Pronto ou saiu' },
     { id: 'entregue', nome: 'Concluídos' }, { id: 'cancelado', nome: 'Recusados' }];
@@ -26,7 +26,7 @@
   function cabecalho() {
     return `<div class="linha" style="margin-bottom:18px">
       <div><h1 class="titulo">${esc(loja.nome)}</h1><p class="sub" style="margin:0">${esc(loja.segmento)} · ${esc(loja.cidade)} · <span id="estadoLoja" class="etiqueta ${loja.aberta ? 'st-ativa' : 'st-cancelada'}">${loja.aberta ? 'Aberta' : 'Fechada'}</span>${loja.config.horarioAuto ? ` <span class="sub" style="margin:0;font-size:12px">horário automático · ${esc(loja.horarioHoje)}</span>` : ''}${loja.config.aceiteAuto ? ' <span class="etiqueta st-ativa" style="font-size:11px">aceite automático</span>' : ''}
-        ${eu.papel === 'revenda' ? ' · <a href="/revenda">voltar à revenda</a>' : ''}</p></div>
+        ${eu.papel === 'revenda' ? ' · <a href="revenda.html">voltar à revenda</a>' : ''}</p></div>
       <span class="espaco"></span>
       ${loja.aberta ? (loja.pausada ? `<button class="btn" id="fimPausa">${icone('relogio')} Pausada até ${KC.hora(loja.config.pausaAte)} · voltar agora</button>` : `<select class="btn" id="pausar" aria-label="Pausar pedidos"><option value="">Pausar pedidos…</option><option value="15">por 15 min</option><option value="30">por 30 min</option><option value="60">por 1 hora</option></select>`) : ''}
       <button class="btn" id="abrirFechar">${loja.aberta ? 'Fechar agora' : 'Abrir agora'}</button>
@@ -1190,7 +1190,7 @@
     try {
       if (podeNotificar() && Notification.permission === 'granted') {
         const n = new Notification(`Pedido novo #${p.numero} · ${loja.nome}`, { body: `${p.cliente} · ${brl(p.total)} · ${p.tipo === 'entrega' ? 'Entrega' : p.tipo === 'mesa' ? nomeMesaP(p) : 'Retirada'}${p.status === 'preparo' ? ' · aceito automaticamente' : ''}`,
-          icon: '/assets/icone-192.png', tag: 'pedido-' + p.numero, requireInteraction: true });
+          icon: 'assets/icone-192.png', tag: 'pedido-' + p.numero, requireInteraction: true });
         n.onclick = () => { window.focus(); n.close(); };
       }
     } catch { /* navegador sem notificação */ }
@@ -1253,7 +1253,7 @@
   (async () => {
     try {
       eu = (await KC.api('GET', '/api/eu')).usuario;
-      if (eu.papel === 'revenda' && !lojaParam) { location.href = '/revenda'; return; }
+      if (eu.papel === 'revenda' && !lojaParam) { location.href = 'revenda.html'; return; }
       [loja, pedidos, entregadores] = await Promise.all([KC.api('GET', '/api/painel/loja' + q), KC.api('GET', '/api/painel/pedidos' + q), KC.api('GET', '/api/painel/entregadores' + q)]);
     } catch (e) { app.innerHTML = `<p class="sub">Não foi possível abrir o painel.</p>`; KC.mostrarErro(e); return; }
     document.title = tituloBase();
