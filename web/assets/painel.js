@@ -22,6 +22,41 @@
   const linkBalcao = () => `/loja/${loja.slug}?balcao=1${lojaParam ? '&loja=' + encodeURIComponent(lojaParam) : ''}`;
   const ORIGEM_TXT = { balcao: 'Balcão', whatsapp: 'WhatsApp', telefone: 'Telefone', mesa: 'Mesa', outro: 'Outro', cardapio: 'Cardápio digital' };
 
+  // ---------- Plano e upgrade ----------
+  const METRICA_TXT = { produtos: 'produtos cadastrados', pedidosHoje: 'pedidos de hoje', faturamentoMes: 'faturamento do mês' };
+  const valorUso = (chave, valor) => chave === 'faturamentoMes' ? brl(valor) : Number(valor).toLocaleString('pt-BR');
+  const linkUpgrade = () => {
+    const u = loja.usoPlano || {}, metrica = u.metricas && u.alerta ? u.metricas[u.alerta] : null;
+    const texto = `Olá! Quero fazer upgrade do plano da minha loja ${loja.nome} no 2kclick. Plano atual: ${u.plano ? u.plano.nome : loja.plano}.` +
+      (metrica ? ` Uso de ${METRICA_TXT[u.alerta]}: ${valorUso(u.alerta, metrica.uso)} de ${valorUso(u.alerta, metrica.limite)} (${metrica.percentual}%).` : '');
+    return `https://wa.me/5585987653651?text=${encodeURIComponent(texto)}`;
+  };
+  const barraUso = chave => {
+    const m = loja.usoPlano.metricas[chave];
+    const cor = m.nivel === 'limite' ? 'var(--erro)' : m.nivel === 'atencao' ? 'var(--aviso)' : 'var(--ok)';
+    return `<div class="barra"><span>${esc(METRICA_TXT[chave])}</span><span style="display:block;height:10px;border-radius:6px;background:#22002a;overflow:hidden"><i style="display:block;height:100%;width:${m.percentual}%;background:${cor}"></i></span><b>${valorUso(chave, m.uso)} de ${valorUso(chave, m.limite)} · ${m.percentual}%</b></div>`;
+  };
+  function cartaoPlano(detalhado = false) {
+    const u = loja.usoPlano;
+    if (!u || !u.plano || !u.metricas) return '';
+    if (!detalhado && !u.alerta) return '';
+    const m = u.alerta ? u.metricas[u.alerta] : null;
+    const titulo = detalhado ? `Plano ${esc(u.plano.nome)} · ${brl(u.plano.mensal)}/mês` : m.nivel === 'limite' ? 'Sua loja atingiu um limite do plano' : 'Sua loja está perto de um limite do plano';
+    const nota = !u.alerta ? 'Acompanhe o uso da loja e planeje o próximo passo sem surpresas.' :
+      u.alerta === 'produtos' ? (m.nivel === 'limite' ? 'Novos produtos ficam pausados até o upgrade; os produtos atuais continuam vendendo normalmente.' : 'Quando chegar ao limite, novos produtos ficam pausados; os atuais continuam vendendo.') :
+      'Pedidos e vendas continuam normalmente. O upgrade só amplia a capacidade da loja.';
+    const proximo = u.plano.proximo ? `<p class="sub" style="margin:10px 0 0">Próximo plano: <b>${esc(u.plano.proximo.nome)}</b> · ${brl(u.plano.proximo.mensal)}/mês · até ${valorUso('produtos', u.plano.proximo.limites.produtos)} produtos, ${valorUso('pedidosHoje', u.plano.proximo.limites.pedidosDia)} pedidos por dia e ${brl(u.plano.proximo.limites.faturamentoMes)} por mês.</p>` : '<p class="sub" style="margin:10px 0 0">Sua loja já está no maior plano.</p>';
+    return `<section class="cartao" style="max-width:${detalhado ? '720px' : 'none'};margin-bottom:16px;border-color:${u.alerta ? 'var(--aviso)' : 'var(--borda)'}">
+      <div class="linha"><div><h3 style="margin:0">${titulo}</h3><p class="sub" style="margin:4px 0 0">${esc(nota)}</p></div><span class="espaco"></span>
+      ${u.plano.proximo ? `<a class="btn prim" href="${linkUpgrade()}" target="_blank" rel="noopener">Fazer upgrade</a>` : ''}</div>
+      <div class="barras" style="margin-top:14px">${['produtos', 'pedidosHoje', 'faturamentoMes'].map(barraUso).join('')}</div>${proximo}</section>`;
+  }
+  function janelaUpgrade() {
+    KC.janela(`<h2>Limite de produtos atingido</h2><p>Seu plano atual permite até ${valorUso('produtos', loja.usoPlano.metricas.produtos.limite)} produtos. Os produtos atuais continuam vendendo; para cadastrar mais, faça upgrade.</p>
+      ${loja.usoPlano.plano.proximo ? `<p>Próximo plano: <b>${esc(loja.usoPlano.plano.proximo.nome)}</b>, com até ${valorUso('produtos', loja.usoPlano.plano.proximo.limites.produtos)} produtos.</p>` : ''}
+      <div class="linha"><span class="espaco"></span><button class="btn" data-fechar>Agora não</button><a class="btn prim" href="${linkUpgrade()}" target="_blank" rel="noopener">Falar com a equipe 2kclick</a></div>`);
+  }
+
   // ---------- Topo ----------
   function cabecalho() {
     return `<div class="linha" style="margin-bottom:18px">
@@ -32,7 +67,8 @@
       <button class="btn" id="abrirFechar">${loja.aberta ? 'Fechar agora' : 'Abrir agora'}</button>
       <a class="btn prim" href="${linkLoja()}" target="_blank" rel="noopener">${icone('olho')} Ver minha loja</a>
     </div>
-    ${loja.problemas && loja.problemas.length ? `<details class="cartao aviso-corrigir" style="border-color:#8a6d1f;margin-bottom:16px;padding:10px 14px" ${celular() ? '' : 'open'}><summary>${loja.problemas.length} ponto(s) para a loja funcionar bem</summary><ul class="problemas">${loja.problemas.map(p => `<li>${esc(p)}</li>`).join('')}</ul></details>` : ''}`;
+    ${loja.problemas && loja.problemas.length ? `<details class="cartao aviso-corrigir" style="border-color:#8a6d1f;margin-bottom:16px;padding:10px 14px" ${celular() ? '' : 'open'}><summary>${loja.problemas.length} ponto(s) para a loja funcionar bem</summary><ul class="problemas">${loja.problemas.map(p => `<li>${esc(p)}</li>`).join('')}</ul></details>` : ''}
+    ${cartaoPlano(false)}`;
   }
 
   function desenhar() {
@@ -562,10 +598,12 @@
       $('#sim', j).onclick = KC.tentar(async () => { loja = await KC.api('POST', '/api/painel/reajuste/desfazer' + q, {}); fechar(); KC.aviso('Reajuste desfeito: os preços voltaram.'); desenhar(); });
     });
     $$('[data-dupcat]').forEach(b => b.onclick = KC.tentar(async () => {
+      if (loja.usoPlano?.metricas?.produtos?.nivel === 'limite') { janelaUpgrade(); return; }
       const nova = await KC.api('POST', `/api/painel/categorias/${encodeURIComponent(b.dataset.dupcat)}/duplicar${q}`, {});
       await recarregarLoja(); KC.aviso(`Categoria duplicada como "${nova.nome}". Toque em Renomear para dar o nome certo.`);
     }));
     $$('[data-dupitem]').forEach(b => b.onclick = KC.tentar(async () => {
+      if (loja.usoPlano?.metricas?.produtos?.nivel === 'limite') { janelaUpgrade(); return; }
       const [c, i] = b.dataset.dupitem.split('|');
       const r = await KC.api('POST', `/api/painel/itens/${encodeURIComponent(c)}/${encodeURIComponent(i)}/duplicar${q}`, {});
       await recarregarLoja();
@@ -580,6 +618,7 @@
       });
     });
     $('#novoItem').onclick = () => {
+      if (loja.usoPlano?.metricas?.produtos?.nivel === 'limite') { janelaUpgrade(); return; }
       if (!loja.categorias.length) { KC.mostrarErro(new KC.ErroApi('Crie uma categoria antes de cadastrar itens.', 400, 'uso')); return; }
       editarItem(loja.categorias[0].id, null);
     };
@@ -1135,7 +1174,7 @@
 
   // ---------- Conta e segurança ----------
   function telaConta() {
-    return `<div class="cartao" style="max-width:520px"><h3 style="margin-top:0">${icone('escudo')} Segurança da conta</h3>
+    return `${cartaoPlano(true)}<div class="cartao" style="max-width:520px"><h3 style="margin-top:0">${icone('escudo')} Segurança da conta</h3>
       <p class="sub">Você entrou como <b>${esc(eu.email)}</b>.</p>
       <label class="campo">Senha atual<input type="password" id="atual" autocomplete="current-password"></label><br>
       <label class="campo">Nova senha (mínimo 8 caracteres)<input type="password" id="nova" autocomplete="new-password"></label><br>
@@ -1208,9 +1247,16 @@
   let robo;
   function conectar() {
     const fonte = new EventSource('/api/painel/eventos' + q);
+    let esperaUso;
+    const atualizarUso = () => {
+      clearTimeout(esperaUso);
+      esperaUso = setTimeout(async () => {
+        try { loja = await KC.api('GET', '/api/painel/loja' + q); if (!$('.fundo-janela')) desenhar(); } catch { /* tenta no próximo pedido */ }
+      }, 800);
+    };
     fonte.addEventListener('pedido', ev => {
       const p = JSON.parse(ev.data);
-      atualizarPedido(p); bip(); avisoForaDaTela(p);
+      atualizarPedido(p); bip(); avisoForaDaTela(p); atualizarUso();
       const auto = p.status === 'preparo';
       if (celular()) colunaCel = auto ? 'preparo' : 'novo';
       const quando = Impressao.preferencias().quando;

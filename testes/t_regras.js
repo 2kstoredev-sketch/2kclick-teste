@@ -123,4 +123,27 @@ assert.deepEqual(I.pagamentoDe('Dinheiro (troco para R$ 100,00 · levar R$ 39,19
   console.log('OK: API de integração (SSRF, pagamento)');
 })();
 
+// ---------- Limites dos planos (P1/P2) ----------
+const P = require('../servidor/planos');
+assert.deepEqual(P.limites('vitrine'), { produtos: 100, pedidosDia: 200, faturamentoMes: 1500000 });
+assert.deepEqual(P.limites('delivery'), { produtos: 500, pedidosDia: 1000, faturamentoMes: 7500000 });
+assert.deepEqual(P.limites('completo'), { produtos: 2000, pedidosDia: 5000, faturamentoMes: 30000000 });
+assert.equal(P.proximo('vitrine'), 'delivery');
+assert.equal(P.proximo('delivery'), 'completo');
+assert.equal(P.proximo('completo'), null);
+assert.equal(P.contarProdutos([{ itens: [1, 2] }, { itens: [1] }, {}]), 3);
+assert.equal(P.contarProdutos(null), 0);
+const r80 = P.resumir('vitrine', { produtos: 80, pedidosHoje: 10, faturamentoMes: 100 });
+assert.equal(r80.metricas.produtos.nivel, 'atencao');
+assert.equal(r80.alerta, 'produtos');
+const rLim = P.resumir('vitrine', { produtos: 100, pedidosHoje: 250, faturamentoMes: 2000000 });
+assert.equal(rLim.metricas.produtos.nivel, 'limite');
+assert.equal(rLim.metricas.pedidosHoje.nivel, 'limite');
+assert.equal(rLim.metricas.faturamentoMes.nivel, 'limite');
+assert.equal(rLim.proximoPlano, 'delivery');
+const rOk = P.resumir('completo', { produtos: 10, pedidosHoje: 10, faturamentoMes: 10 });
+assert.equal(rOk.alerta, null);
+assert.equal(rOk.proximoPlano, null);
+console.log('OK: limites dos planos, contagem de produtos e níveis de alerta');
+
 console.log('OK: regras de horário, configuração, previsão, meio a meio, troco, frete grátis, documento da nota, reajuste, cópia entre lojas e bloqueio');

@@ -14,6 +14,7 @@ const whatsapp = require('./whatsapp');
 const C = require('./cardapio');
 const F = require('./ferramentas');
 const I = require('./integracao');
+const P = require('./planos');
 
 const RAIZ = path.join(__dirname, '..');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -217,7 +218,51 @@ function criarApp(db, opcoes = {}) {
   }
   const ultimoReajuste = lojaId => db.prepare('SELECT id, criado, descricao, qtd FROM reajustes WHERE loja_id = ? AND desfeito IS NULL AND criado > ? ORDER BY id DESC LIMIT 1')
     .get(lojaId, new Date(Date.now() - 48 * 3600000).toISOString()) || null;
-  const respostaLoja = l => ({ ...l, config: R.configDa(l), formas: R.FORMAS, tiposPix: R.TIPOS_PIX, pausada: R.pausada(R.configDa(l)), ultimoReajuste: ultimoReajuste(l.id), horarioHoje: R.horarioTexto(l), abreAs: l.aberta ? '' : R.proximaAbertura(l), problemas: R.problemas(l), whatsappApi: wa.ativo });
+  // ---------- Planos, uso e convite de upgrade ----------
+  function planoCompleto(id) {
+    const plano = db.prepare('SELECT * FROM planos WHERE id = ?').get(id);
+    if (!plano) return null;
+    const proximoId = P.proximo(plano.id);
+    const proximo = proximoId ? db.prepare('SELECT * FROM planos WHERE id = ?').get(proximoId) : null;
+    return { ...plano, limites: P.limites(plano.id), proximo: proximo ? { ...proximo, limites: P.limites(proximo.id) } : null };
+  }
+  function partesLocais(iso, fuso) {
+    try {
+      const partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: fuso || 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date(iso)).filter(p => p.type !== 'literal').map(p => [p.type, p.value]));
+      return { dia: `${partes.year}-${partes.month}-${partes.day}`, mes: `${partes.year}-${partes.month}` };
+    } catch {
+      const d = new Date(iso);
+      return { dia: d.toISOString().slice(0, 10), mes: d.toISOString().slice(0, 7) };
+    }
+  }
+  function calcularUso(l, linhas) {
+    const fuso = R.configDa(l).fuso;
+    const agora = partesLocais(new Date().toISOString(), fuso);
+    let pedidosHoje = 0, faturamentoMes = 0;
+    for (const pedido of linhas) {
+      if (pedido.loja_id != null && Number(pedido.loja_id) !== Number(l.id)) continue;
+      const quando = partesLocais(pedido.criado, fuso);
+      if (quando.mes !== agora.mes) continue;
+      faturamentoMes += Number(pedido.total) || 0;
+      if (quando.dia === agora.dia) pedidosHoje++;
+    }
+    return { produtos: P.contarProdutos(l.categorias), pedidosHoje, faturamentoMes };
+  }
+  function usoDaLoja(l) {
+    const desde = new Date(Date.now() - 40 * 86400000).toISOString();
+    const linhas = db.prepare("SELECT criado, total FROM pedidos WHERE loja_id = ? AND status <> 'cancelado' AND criado >= ?").all(l.id, desde);
+    return calcularUso(l, linhas);
+  }
+  function usoComPlano(l, uso = usoDaLoja(l)) {
+    return { plano: planoCompleto(l.plano), ...P.resumir(l.plano, uso) };
+  }
+  function exigirVagaProdutos(l, novos = 1) {
+    const limite = P.limites(l.plano).produtos;
+    const atual = P.contarProdutos(l.categorias);
+    if (atual + novos > limite) R.falha(`O plano atual permite até ${limite} produtos. Você já tem ${atual}; os produtos atuais continuam vendendo. Faça upgrade para cadastrar mais.`, 409);
+  }
+  const respostaLoja = l => ({ ...l, config: R.configDa(l), formas: R.FORMAS, tiposPix: R.TIPOS_PIX, pausada: R.pausada(R.configDa(l)), ultimoReajuste: ultimoReajuste(l.id), horarioHoje: R.horarioTexto(l), abreAs: l.aberta ? '' : R.proximaAbertura(l), problemas: R.problemas(l), whatsappApi: wa.ativo, usoPlano: usoComPlano(l) });
 
   // ---------- Rotas ----------
   const rotas = [];
@@ -435,6 +480,7 @@ function criarApp(db, opcoes = {}) {
   rota('POST', '/api/painel/categorias/:cat/duplicar', async (req, res, p, url) => {
     const l = lojaDoPainel(req, url), cat = acharCat(l, p.cat);
     if (l.categorias.length >= 100) R.falha('A loja já tem 100 categorias.');
+    exigirVagaProdutos(l, cat.itens.length);
     const nova = F.clonarCategoria(cat, ' (cópia)');
     l.categorias.splice(l.categorias.indexOf(cat) + 1, 0, nova);
     gravarCardapio(l);
@@ -442,6 +488,7 @@ function criarApp(db, opcoes = {}) {
   });
   rota('POST', '/api/painel/itens/:cat/:item/duplicar', async (req, res, p, url) => {
     const l = lojaDoPainel(req, url), cat = acharCat(l, p.cat), it = acharItem(cat, p.item);
+    exigirVagaProdutos(l, 1);
     const novo = F.clonarItem(it, ' (cópia)');
     cat.itens.splice(cat.itens.indexOf(it) + 1, 0, novo);
     gravarCardapio(l);
@@ -478,6 +525,7 @@ function criarApp(db, opcoes = {}) {
   rota('POST', '/api/painel/itens', async (req, res, p, url) => {
     const l = lojaDoPainel(req, url), b = await lerCorpo(req);
     const cat = l.categorias.find(c => c.id === b.categoria) || R.falha('Categoria não encontrada.');
+    exigirVagaProdutos(l, 1);
     const nome = R.texto(b.nome, 60), preco = R.inteiro(b.preco, 1, 10000000);
     if (nome.length < 2) R.falha('Dê um nome ao item.');
     if (preco === null) R.falha('Informe o preço.');
@@ -770,16 +818,30 @@ function criarApp(db, opcoes = {}) {
   // Revenda K'INFOR
   rota('GET', '/api/revenda/lojas', async (req, res) => {
     exigir(req, 'revenda');
-    const planos = Object.fromEntries(db.prepare('SELECT * FROM planos').all().map(x => [x.id, { nome: x.nome, mensal: x.mensal }]));
+    const planos = Object.fromEntries(db.prepare('SELECT * FROM planos').all().map(x => {
+      const completo = planoCompleto(x.id);
+      return [x.id, { nome: x.nome, mensal: x.mensal, limites: completo.limites, proximo: completo.proximo }];
+    }));
     const contagem = Object.fromEntries(db.prepare("SELECT loja_id, COUNT(*) n FROM pedidos WHERE status <> 'cancelado' GROUP BY loja_id").all().map(x => [x.loja_id, x.n]));
-    const inicioDia = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
-    const hoje = Object.fromEntries(db.prepare("SELECT loja_id, COUNT(*) n, MAX(criado) ultimo FROM pedidos WHERE status <> 'cancelado' AND criado >= ? GROUP BY loja_id").all(inicioDia).map(x => [x.loja_id, x]));
+    const desde = new Date(Date.now() - 40 * 86400000).toISOString();
+    const recentes = db.prepare("SELECT loja_id, criado, total FROM pedidos WHERE status <> 'cancelado' AND criado >= ?").all(desde);
+    const recentesPorLoja = new Map();
+    for (const pedido of recentes) {
+      if (!recentesPorLoja.has(pedido.loja_id)) recentesPorLoja.set(pedido.loja_id, []);
+      recentesPorLoja.get(pedido.loja_id).push(pedido);
+    }
     const ultimo = Object.fromEntries(db.prepare('SELECT loja_id, MAX(criado) u FROM pedidos GROUP BY loja_id').all().map(x => [x.loja_id, x.u]));
     const acessos = Object.fromEntries(db.prepare("SELECT loja_id, email FROM usuarios WHERE papel = 'lojista'").all().map(x => [x.loja_id, x.email]));
-    const lojas = db.prepare('SELECT * FROM lojas ORDER BY id DESC').all().map(bd.lojaDeLinha).map(l => ({
-      id: l.id, slug: l.slug, nome: l.nome, segmento: l.segmento, cor1: l.cor1, status: l.status, plano: l.plano, vencimento: l.vencimento,
-      whatsapp: l.whatsapp, cidade: l.cidade, aberta: l.aberta, pedidos: contagem[l.id] || 0, pedidosHoje: hoje[l.id] ? hoje[l.id].n : 0,
-      ultimoPedido: ultimo[l.id] || null, acesso: acessos[l.id] || null, problemas: R.problemas(l), logo: l.logo || '' }));
+    const lojas = db.prepare('SELECT * FROM lojas ORDER BY id DESC').all().map(bd.lojaDeLinha).map(l => {
+      const usoPlano = usoComPlano(l, calcularUso(l, recentesPorLoja.get(l.id) || []));
+      return {
+        id: l.id, slug: l.slug, nome: l.nome, segmento: l.segmento, cor1: l.cor1, status: l.status, plano: l.plano, vencimento: l.vencimento,
+        whatsapp: l.whatsapp, cidade: l.cidade, aberta: l.aberta, pedidos: contagem[l.id] || 0, pedidosHoje: usoPlano.uso.pedidosHoje,
+        produtos: usoPlano.uso.produtos, faturamentoMes: usoPlano.uso.faturamentoMes, uso: usoPlano.uso, metricas: usoPlano.metricas,
+        alertaUpgrade: usoPlano.alerta, usoMaximo: usoPlano.usoMaximo, proximoPlano: usoPlano.plano?.proximo || null,
+        ultimoPedido: ultimo[l.id] || null, acesso: acessos[l.id] || null, problemas: R.problemas(l), logo: l.logo || ''
+      };
+    });
     enviar(res, 200, { planos, segmentos: Object.keys(SEGMENTOS), lojas });
   });
   rota('POST', '/api/revenda/lojas', async (req, res) => {
@@ -843,6 +905,7 @@ function criarApp(db, opcoes = {}) {
     const de = lojaPorId(Number(b.de)) || R.falha('Loja de origem não encontrada.', 404), para = lojaPorId(Number(b.para)) || R.falha('Escolha a loja de destino.', 404);
     if (de.id === para.id && b.tipo !== 'item') R.falha('Para repetir dentro da mesma loja, use Duplicar no Cardápio do painel.');
     const r = F.copiarEntreLojas(de, para, b, pastaFotos);
+    exigirVagaProdutos(para, r.copiados);
     guardarVersao(para, `Antes de receber cópia do cardápio de ${de.nome}`, req);
     bd.atualizarLoja(db, para.id, { categorias: r.categorias, grupos: r.grupos });
     log(`cardápio copiado de ${de.slug} para ${para.slug}: ${b.tipo} (${r.copiados} itens)`);
@@ -1070,6 +1133,8 @@ function criarApp(db, opcoes = {}) {
 
   // ---------- Arquivos das telas ----------
   const PAGINAS = { '/': 'web/index.html', '/entrar': 'web/entrar.html', '/revenda': 'web/revenda.html', '/painel': 'web/painel.html', '/qr': 'web/qr.html',
+    // As telas linkam umas às outras com ".html" (entrar.js, base.js, marca): sem estes apelidos o login caía num 404.
+    '/index.html': 'web/index.html', '/entrar.html': 'web/entrar.html', '/revenda.html': 'web/revenda.html', '/painel.html': 'web/painel.html', '/qr.html': 'web/qr.html',
     '/manifest.webmanifest': 'web/manifest.webmanifest', '/sw.js': 'web/sw.js' };
   // Página da loja com título, descrição e imagem para a prévia do link (WhatsApp, Instagram, Facebook).
   const CSP = demo => `default-src 'self'; script-src 'self'${demo ? " 'unsafe-inline'" : ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`;
@@ -1114,6 +1179,8 @@ function criarApp(db, opcoes = {}) {
     const pagMesa = /^\/m\/([A-Za-z0-9_-]{10,40})\/?$/.exec(caminho);
     if (pagMesa) { const m = mesaDoToken(pagMesa[1]); if (m && m.ativa) return servirLoja(req, res, m.slug, m); }
     if (!rel && caminho.startsWith('/assets/')) rel = 'web' + caminho;
+    // A vitrine (/loja/<slug>) usa caminhos relativos: os arquivos dela chegam como /loja/assets/...
+    if (!rel && caminho.startsWith('/loja/assets/')) rel = 'web' + caminho.slice('/loja'.length);
     if (!rel && (caminho === '/demo' || caminho.startsWith('/demo/'))) rel = caminho === '/demo' || caminho === '/demo/' ? 'demo/index.html' : caminho.slice(1);
     const arq = rel && path.normalize(path.join(RAIZ, rel));
     if (!arq || !arq.startsWith(path.join(RAIZ, 'web')) && !arq.startsWith(path.join(RAIZ, 'demo'))) return false;
