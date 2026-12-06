@@ -168,6 +168,18 @@ body.loja{--cor1:#c62828;--cor2:#ffb300;background:#f3f3f6;color:#1d1d24;font-fa
 .loja .preco{font-weight:800;color:#1d1d24}
 .loja .preco small{font-weight:500;color:#6b6e80}
 .loja .item.indisp{opacity:.5;cursor:not-allowed}
+.loja .acoes-loja{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.loja .btn-acao{display:inline-flex;align-items:center;gap:6px;border:1px solid #e2e3ea;background:#fff;color:#3a3b48;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+.loja .btn-acao svg{width:17px;height:17px}
+.loja .btn-acao:hover{border-color:var(--cor1);color:var(--cor1)}
+.loja .btn-acao.curtir.ativo{color:#e0245e;border-color:#e0245e}
+.loja .btn-acao.curtir.ativo svg{fill:#e0245e}
+.loja .item-caixa{position:relative;display:flex}
+.loja .item-caixa .item{flex:1}
+.loja .item-acoes{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
+.loja .item-acoes .btn-acao{background:#fffffff2;box-shadow:0 2px 8px #00000014;padding:5px 10px;font-size:12px}
+.loja .item-acoes .btn-acao svg{width:15px;height:15px}
+.loja .acoes-item{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
 .loja .foto{display:grid;place-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--cor1) 85%,#fff),color-mix(in srgb,var(--cor2) 80%,#fff))}
 .loja .foto svg{width:44%;height:44%;color:#fff;stroke-width:1.5}
 .loja .btn-loja{text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:var(--cor1);color:#fff;font-weight:700;padding:13px 18px;border-radius:12px;font-size:15px}

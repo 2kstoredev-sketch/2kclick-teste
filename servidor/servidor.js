@@ -15,6 +15,7 @@ const C = require('./cardapio');
 const F = require('./ferramentas');
 const I = require('./integracao');
 const P = require('./planos');
+const S = require('./curtidas');
 
 const RAIZ = path.join(__dirname, '..');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -304,6 +305,25 @@ function criarApp(db, opcoes = {}) {
   rota('GET', '/api/publico/lojas/:slug', async (req, res, p) => {
     const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404);
     enviar(res, 200, R.lojaPublica(l));
+  });
+  // Curtidas da vitrine (camada social): contadores públicos e as curtidas deste visitante (?v=token anônimo).
+  rota('GET', '/api/publico/lojas/:slug/curtidas', async (req, res, p, url) => {
+    const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404);
+    const v = url.searchParams.get('v') || '';
+    enviar(res, 200, { ...S.contagem(db, l.id), minhas: S.minhas(db, l.id, /^[A-Za-z0-9_-]{16,80}$/.test(v) ? v : '') });
+  });
+  // Curtir ou descurtir a loja (produto '') ou um produto (id do item). Um toque desfaz.
+  rota('POST', '/api/publico/lojas/:slug/curtidas', async (req, res, p) => {
+    const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404);
+    if (R.lojaPublica(l).bloqueada) R.falha('Esta loja está fora do ar no momento.', 403);
+    if (limitar(req, 'curtida', 90, 10)) R.falha('Muitas curtidas seguidas deste aparelho. Espere alguns minutos.', 429);
+    const b = await lerCorpo(req);
+    const visitante = String(b.visitante || '');
+    if (!/^[A-Za-z0-9_-]{16,80}$/.test(visitante)) R.falha('Visitante inválido. Atualize a página e tente de novo.');
+    if (seg.excedeu('curtida-v|' + S.hashVisitante(visitante), 300, 3600000)) R.falha('Muitas curtidas seguidas. Espere um pouco e tente de novo.', 429);
+    const produto = String(b.produto || '');
+    if (produto && !l.categorias.some(c => c.itens.some(i => i.id === produto))) R.falha('Produto não encontrado nesta loja.', 404);
+    enviar(res, 200, S.alternar(db, l.id, produto, visitante));
   });
   rota('POST', '/api/publico/lojas/:slug/cupom', async (req, res, p) => {
     const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404);
@@ -807,6 +827,11 @@ function criarApp(db, opcoes = {}) {
         ticketMedio: validos.length ? Math.round(validos.reduce((s, x) => s + x.total, 0) / validos.length) : 0, porForma, porItem, porBairro },
       clientes: [...cli.values()].sort((a, b) => b.total - a.total),
       avaliacoes: linhas.filter(x => x.nota).map(x => ({ numero: x.numero, cliente: x.cliente, nota: x.nota, comentario: x.comentario, avaliado: x.avaliado })) });
+  });
+  // Curtidas e aceitação: total da loja e ranking de produtos (camada social da vitrine).
+  rota('GET', '/api/painel/curtidas', async (req, res, p, url) => {
+    const l = lojaDoPainel(req, url);
+    enviar(res, 200, S.ranking(db, l));
   });
   rota('DELETE', '/api/painel/entregadores/:id', async (req, res, p, url) => {
     const l = lojaDoPainel(req, url);

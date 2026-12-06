@@ -1012,7 +1012,7 @@
   // ---------- Relatórios ----------
   // Período (de/até, dias do aparelho), busca e três visões: resumo, pedidos e clientes.
   const diaMenos = n => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const rel = { de: diaMenos(29), ate: hojeLocal(), busca: '', vista: 'resumo', dados: null };
+  const rel = { de: diaMenos(29), ate: hojeLocal(), busca: '', vista: 'resumo', dados: null, social: null };
   const SIT_TXT = { novo: 'Novo', preparo: 'Em preparo', saiu: 'Saiu', pronto: 'Pronto', entregue: 'Concluído', cancelado: 'Cancelado' };
   function telaRelatorios() {
     const atalho = (n, txt) => `<button class="btn peq" data-atalho="${n}">${txt}</button>`;
@@ -1026,7 +1026,7 @@
         <input class="busca" id="relBusca" style="flex:1;min-width:180px" placeholder="Buscar: nº do pedido, cliente, telefone, bairro ou produto" value="${esc(rel.busca)}">
         <button class="btn prim" id="relBuscar">${icone('busca')} Buscar</button>
       </div></div>
-      <div class="seg-painel" role="tablist">${[['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['clientes', 'Pedidos por cliente']].map(([v, t]) => `<button role="tab" data-vista="${v}" class="${rel.vista === v ? 'sel' : ''}">${t}</button>`).join('')}
+      <div class="seg-painel" role="tablist">${[['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['clientes', 'Pedidos por cliente'], ['curtidas', 'Curtidas e aceitação']].map(([v, t]) => `<button role="tab" data-vista="${v}" class="${rel.vista === v ? 'sel' : ''}">${t}</button>`).join('')}
         <span class="espaco"></span><button class="btn peq" id="relCsv" disabled>${icone('baixar')} Baixar planilha (CSV)</button></div>
       <div id="rel"><p class="sub">Carregando o relatório…</p></div>
       ${KC.propaganda()}
@@ -1050,6 +1050,18 @@
       <div class="cartao" style="margin-top:16px"><h3 style="margin-top:0">Avaliações dos clientes</h3>
         ${d.avaliacoes.length ? d.avaliacoes.slice(0, 30).map(a => `<div class="item-linha" style="grid-template-columns:auto 1fr auto"><b style="color:#ffd200">${'★'.repeat(a.nota)}${'☆'.repeat(5 - a.nota)}</b><span>${esc(a.cliente)} · pedido #${a.numero}${a.comentario ? `<br><span class="sub">“${esc(a.comentario)}”</span>` : ''}</span><span class="sub">${KC.dataHora(a.avaliado)}</span></div>`).join('')
           : '<p class="sub">Nenhuma avaliação no período. O cliente avalia na tela de acompanhamento depois que o pedido é concluído.</p>'}</div>`;
+  }
+  // Curtidas e aceitação: o que os visitantes da vitrine mais gostam (uma curtida por aparelho, sem cadastro).
+  function vistaCurtidas(d) {
+    const max = d.ranking.length ? d.ranking[0].curtidas : 1;
+    return `<div class="grade-kpi">
+        <div class="kpi"><span>Curtidas na loja</span><b>${d.loja}</b></div>
+        <div class="kpi"><span>Curtidas em produtos</span><b>${d.totalProdutos}</b></div>
+        <div class="kpi"><span>Produtos curtidos</span><b>${d.produtosCurtidos} de ${d.produtosNoCatalogo}</b></div></div>
+      <div class="cartao" style="margin-top:16px"><h3 style="margin-top:0">Produtos mais curtidos</h3>
+        ${d.ranking.length ? `<div class="barras">${d.ranking.slice(0, 15).map(i => `<div class="barra"><span>${esc(i.nome)}</span><i style="width:${Math.max(4, i.curtidas / max * 100)}%"></i><b>${i.curtidas} ♥</b></div>`).join('')}</div>`
+          : '<p class="sub">Nenhuma curtida ainda. Compartilhe o link da sua loja: cada produto tem um coração para o cliente curtir.</p>'}
+        <p class="sub" style="margin-bottom:0">As curtidas vêm dos visitantes da sua loja online (uma por aparelho, sem precisar de cadastro) e mostram a aceitação de cada produto: o que o cliente mais gosta aparece aqui, mesmo antes de vender.</p></div>`;
   }
   function vistaPedidos(d) {
     if (!d.pedidos.length) return '<p class="sub">Nenhum pedido encontrado no período.</p>';
@@ -1079,7 +1091,8 @@
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   async function ligarRelatorios() {
-    const recarregar = () => { rel.de = $('#relDe').value || rel.de; rel.ate = $('#relAte').value || rel.ate; rel.busca = $('#relBusca').value.trim(); rel.dados = null; desenhar(); };
+    const vistaInicio = rel.vista; // se o lojista trocar de vista durante a busca, esta chamada não pinta mais nada
+    const recarregar = () => { rel.de = $('#relDe').value || rel.de; rel.ate = $('#relAte').value || rel.ate; rel.busca = $('#relBusca').value.trim(); rel.dados = null; rel.social = null; desenhar(); };
     $('#relBuscar').onclick = recarregar;
     $('#relBusca').onkeydown = e => { if (e.key === 'Enter') recarregar(); };
     $('#relDe').onchange = $('#relAte').onchange = recarregar;
@@ -1090,6 +1103,17 @@
       recarregar();
     });
     $$('[data-vista]').forEach(b => b.onclick = () => { rel.vista = b.dataset.vista; desenhar(); });
+    if (rel.vista === 'curtidas') { // aceitação não depende do período: busca as curtidas e mostra
+      const alvoC = $('#rel'), csvC = $('#relCsv');
+      if (csvC) { csvC.disabled = true; csvC.title = 'A planilha vale para Pedidos e Pedidos por cliente.'; }
+      if (!rel.social) {
+        try { rel.social = await KC.api('GET', '/api/painel/curtidas' + q); }
+        catch (e) { if (alvoC) alvoC.innerHTML = ''; KC.mostrarErro(e); return; }
+      }
+      if (!alvoC || aba !== 'relatorios' || rel.vista !== vistaInicio) return;
+      alvoC.innerHTML = vistaCurtidas(rel.social);
+      return;
+    }
     if (rel.de > rel.ate) { $('#rel').innerHTML = ''; KC.mostrarErro(new KC.ErroApi('A data inicial está depois da data final. Troque as datas.', 400, 'uso')); return; }
     if (!rel.dados) {
       const de = periodoDe(rel.de).de, ate = periodoDe(rel.ate).ate;
@@ -1097,7 +1121,7 @@
       catch (e) { const a = $('#rel'); if (a) a.innerHTML = ''; KC.mostrarErro(e); return; }
     }
     const alvo = $('#rel');
-    if (!alvo || aba !== 'relatorios') return;
+    if (!alvo || aba !== 'relatorios' || rel.vista !== vistaInicio) return;
     const d = rel.dados;
     alvo.innerHTML = ({ resumo: vistaResumo, pedidos: vistaPedidos, clientes: vistaClientes })[rel.vista](d);
     const csv = $('#relCsv'); csv.disabled = rel.vista === 'resumo'; csv.title = rel.vista === 'resumo' ? 'Escolha Pedidos ou Pedidos por cliente para baixar' : ''; csv.onclick = () => baixarCsv(d);

@@ -19,6 +19,71 @@
   const app = $('#app');
   let loja = null;
 
+  // ---------- Camada social: curtir, mensagem e compartilhar ----------
+  // Visitante anônimo: um token guardado neste aparelho (sem cadastro). O servidor guarda só o hash dele.
+  let visitante = '';
+  try {
+    visitante = localStorage.getItem('2kclick.visitante') || '';
+    if (!visitante) {
+      visitante = crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '')
+        : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('2kclick.visitante', visitante);
+    }
+  } catch { visitante = ''; }
+  const curt = { loja: 0, produtos: {}, minhas: new Set() };
+  const totalDe = id => id === '' ? curt.loja : (curt.produtos[id] || 0);
+  const zapValido = l => String(l.whatsapp || '').replace(/\D/g, '').length >= 10;
+  const btnCurtir = id => `<button type="button" class="btn-acao curtir" data-curtir="${esc(id)}" aria-pressed="false" aria-label="Curtir">${icone('coracao')}<span class="n"></span></button>`;
+  function pintarCurtidas() {
+    $$('[data-curtir]').forEach(b => {
+      const id = b.dataset.curtir, ativo = curt.minhas.has(id);
+      b.classList.toggle('ativo', ativo);
+      b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+      const n = b.querySelector('.n');
+      if (n) n.textContent = totalDe(id) || '';
+    });
+  }
+  async function carregarCurtidas() {
+    if (!visitante) return;
+    try {
+      const d = await KC.api('GET', `/api/publico/lojas/${slug}/curtidas?v=${encodeURIComponent(visitante)}`);
+      curt.loja = d.loja || 0; curt.produtos = d.produtos || {}; curt.minhas = new Set(d.minhas || []);
+      pintarCurtidas();
+    } catch { /* curtidas indisponíveis agora; a vitrine segue normal */ }
+  }
+  async function alternarCurtida(id) {
+    if (!visitante) { KC.aviso('Não foi possível curtir agora.'); return; }
+    const tinha = curt.minhas.has(id), soma = tinha ? -1 : 1;
+    if (tinha) curt.minhas.delete(id); else curt.minhas.add(id);
+    if (id === '') curt.loja = Math.max(0, curt.loja + soma); else curt.produtos[id] = Math.max(0, (curt.produtos[id] || 0) + soma);
+    pintarCurtidas();
+    try {
+      const r = await KC.api('POST', `/api/publico/lojas/${slug}/curtidas`, { produto: id, visitante });
+      if (id === '') curt.loja = r.total; else curt.produtos[id] = r.total;
+      if (r.curtida) curt.minhas.add(id); else curt.minhas.delete(id);
+      pintarCurtidas();
+    } catch (e) { // desfaz a pintura otimista
+      if (tinha) curt.minhas.add(id); else curt.minhas.delete(id);
+      if (id === '') curt.loja = Math.max(0, curt.loja - soma); else curt.produtos[id] = Math.max(0, (curt.produtos[id] || 0) - soma);
+      pintarCurtidas(); KC.mostrarErro(e);
+    }
+  }
+  const urlPublica = extra => `${location.origin}/loja/${slug}${extra || ''}`;
+  async function compartilhar(titulo, texto, url) {
+    if (navigator.share) {
+      try { await navigator.share({ title: titulo, text: texto, url }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    KC.janela(`<div class="corpo"><h2>Compartilhar</h2><p style="color:#6b6e80">${esc(texto)}</p>
+      <div class="acoes-item"><a class="btn-acao" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texto + ' ' + url)}">${icone('zap')} WhatsApp</a>
+      <button type="button" class="btn-acao" id="copiarLink">${icone('link')} Copiar link</button></div></div>`, j => {
+      $('#copiarLink', j).onclick = async () => {
+        try { await navigator.clipboard.writeText(url); KC.aviso('Link copiado.'); }
+        catch { window.prompt('Copie o link:', url); }
+      };
+    });
+  }
+
   // ---------- Sacola (guardada no navegador, por loja) ----------
   const CH_SACOLA = '2kclick.sacola.' + slug + (KC.param('balcao') === '1' ? '.balcao' : '') + (MESA_TOKEN ? '.mesa.' + MESA_TOKEN : '');
   let sacola = [];
@@ -103,6 +168,9 @@
           ${l.agendamento && !MESA ? '<span>Aceita pedido agendado</span>' : ''}
           ${l.fidelidade ? `<span>Fidelidade: a cada ${l.fidelidade.pedidos} pedidos, ${l.fidelidade.pct}% de desconto</span>` : ''}
           ${l.pausaAte ? `<span class="fechado">Pedidos pausados até ${KC.hora(l.pausaAte)}</span>` : ''}</div>
+          <div class="acoes-loja">${btnCurtir('')}
+            ${zapValido(l) ? `<a class="btn-acao" target="_blank" rel="noopener" href="${esc(zapLoja(l, `Olá! Vim pela loja online da ${l.nome} e quero mais informações.`))}">${icone('zap')} Mensagem</a>` : ''}
+            <button type="button" class="btn-acao" data-compartilhar-loja>${icone('compartilhar')} Compartilhar</button></div>
         </div></div>${ajudaMesa(l)}</div>
       ${MESA && String(l.whatsapp || '').replace(/\D/g, '').length >= 10 ? `<a class="zap-flutua" target="_blank" rel="noopener" aria-label="Pedir ajuda pelo WhatsApp" href="${esc(zapLoja(l, `Olá! Estou na ${nomeMesa()} e preciso de ajuda.`))}">${icone('zap')}<span>Ajuda</span></a>` : ''}
       <nav class="abas" aria-label="Categorias">${l.categorias.map((c, n) => `<a href="#cat-${esc(c.id)}" class="${n ? '' : 'ativo'}">${esc(c.nome)}</a>`).join('')}</nav>
@@ -111,10 +179,11 @@
           <button class="destaque" data-item="${esc(i.id)}"><div class="foto">${foto(i)}</div><div class="t">${esc(i.nome)}<br><span class="preco">${i.tamanhos ? '<small>a partir de</small> ' : ''}${brl(precoMin(i))}</span></div></button>`).join('')}</div>` : ''}
         ${l.categorias.map(c => `<section id="cat-${esc(c.id)}"><h2 class="cat">${esc(c.nome)}</h2><div class="itens">${c.itens.map(i => {
           const indisp = i.indisponivel || !temEstoque(i);
-          return `<button class="item ${indisp ? 'indisp' : ''}" data-item="${esc(i.id)}" ${indisp ? 'aria-disabled="true"' : ''}>
+          return `<div class="item-caixa"><button class="item ${indisp ? 'indisp' : ''}" data-item="${esc(i.id)}" ${indisp ? 'aria-disabled="true"' : ''}>
             <div class="foto">${foto(i)}</div>
             <div><h3>${esc(i.nome)}</h3><p>${esc(i.desc || '')}</p>${fotosDe(i).length > 1 ? `<small class="qtd-fotos">${fotosDe(i).length} fotos</small>` : ''}
-            <span class="preco">${indisp ? 'Indisponível no momento' : `${i.tamanhos ? '<small>a partir de</small> ' : ''}${brl(precoMin(i))}`}</span></div></button>`;
+            <span class="preco">${indisp ? 'Indisponível no momento' : `${i.tamanhos ? '<small>a partir de</small> ' : ''}${brl(precoMin(i))}`}</span></div></button>
+            <div class="item-acoes">${btnCurtir(i.id)}</div></div>`;
         }).join('')}</div></section>`).join('')}
       </div>
       ${KC.rodapeLoja()}
@@ -124,6 +193,11 @@
       if (!it || it.indisponivel || !temEstoque(it)) { KC.aviso('Este item está indisponível agora.'); return; }
       abrirItem(it);
     }));
+    $$('[data-curtir]').forEach(b => b.addEventListener('click', () => alternarCurtida(b.dataset.curtir)));
+    const compLoja = $('[data-compartilhar-loja]');
+    if (compLoja) compLoja.onclick = () => compartilhar(l.nome, `Olha esta loja online: ${l.nome}${l.cidade ? ' · ' + l.cidade : ''}. Dá para pedir pelo link.`, urlPublica());
+    pintarCurtidas();
+    carregarCurtidas();
     const abas = $$('.abas a');
     const obs = new IntersectionObserver(ents => ents.forEach(e => {
       if (e.isIntersecting) abas.forEach(a => a.classList.toggle('ativo', a.getAttribute('href') === '#' + e.target.id));
@@ -154,10 +228,19 @@
     (it.grupos || []).forEach(g => { if (l.grupos[g]) st.sel[g] = []; });
     if (it.variacoes) st.cor = it.variacoes.cores.find(c => it.variacoes.tamanhos.some(t => (it.variacoes.estoque[c + '|' + t] || 0) > 0));
 
-    KC.janela(`${galeria(it)}<div class="corpo"><h2>${esc(it.nome)}</h2><p style="color:#6b6e80;margin:0 0 10px">${esc(it.desc || '')}</p><div id="opcoes"></div>
+    KC.janela(`${galeria(it)}<div class="corpo"><h2>${esc(it.nome)}</h2><p style="color:#6b6e80;margin:0 0 10px">${esc(it.desc || '')}</p>
+      <div class="acoes-item">${btnCurtir(it.id)}
+        ${zapValido(l) ? `<a class="btn-acao" target="_blank" rel="noopener" href="${esc(zapLoja(l, `Olá! Vi o produto ${it.nome} (${brl(precoMin(it))}) na loja online e quero saber mais.`))}">${icone('zap')} Mensagem</a>` : ''}
+        <button type="button" class="btn-acao" data-compartilhar-prod>${icone('compartilhar')} Compartilhar</button></div>
+      <div id="opcoes"></div>
       <label class="campo-l" style="margin-top:12px">Alguma observação?<textarea id="obs" rows="2" maxlength="140" placeholder="Ex.: sem cebola, bem passado"></textarea></label></div>
       <div class="pe-janela"><div class="qtd"><button type="button" id="menos" aria-label="Diminuir">−</button><span id="qtd">1</span><button type="button" id="mais" aria-label="Aumentar">+</button></div>
       <button class="btn-loja" id="adicionar"><span>Adicionar</span><span id="valor"></span></button></div>`, (j, fechar) => {
+      const bCurtir = j.querySelector('[data-curtir]');
+      if (bCurtir) bCurtir.onclick = () => alternarCurtida(it.id);
+      const bComp = j.querySelector('[data-compartilhar-prod]');
+      if (bComp) bComp.onclick = () => compartilhar(it.nome, `Olha este produto na ${l.nome}: ${it.nome} por ${brl(precoMin(it))}.`, urlPublica(`?item=${encodeURIComponent(it.id)}`));
+      pintarCurtidas();
       const irFoto = ligarGaleria(j);
       const fotoDaCor = () => { const f = it.variacoes && it.variacoes.fotoDaCor && it.variacoes.fotoDaCor[st.cor]; const n = f ? fotosDe(it).indexOf(f) : -1; if (n >= 0) irFoto(n); };
       const estoqueDe = () => it.variacoes && st.cor && st.tamV ? (it.variacoes.estoque[st.cor + '|' + st.tamV] || 0) : Infinity;

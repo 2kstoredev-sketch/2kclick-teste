@@ -107,7 +107,15 @@ const MIGRACOES = [
      aberto_em TEXT NOT NULL, aberto_por TEXT NOT NULL DEFAULT '', fundo INTEGER NOT NULL DEFAULT 0, fechado_em TEXT, fechado_por TEXT NOT NULL DEFAULT '',
      declarado TEXT NOT NULL DEFAULT '{}', obs TEXT NOT NULL DEFAULT '', UNIQUE (loja_id, numero));
    CREATE TABLE caixa_movs (id INTEGER PRIMARY KEY AUTOINCREMENT, caixa_id INTEGER NOT NULL REFERENCES caixas(id) ON DELETE CASCADE, tipo TEXT NOT NULL CHECK (tipo IN ('sangria','reforco')),
-     valor INTEGER NOT NULL, forma TEXT NOT NULL DEFAULT 'Dinheiro', motivo TEXT NOT NULL DEFAULT '', usuario TEXT NOT NULL DEFAULT '', em TEXT NOT NULL);`
+     valor INTEGER NOT NULL, forma TEXT NOT NULL DEFAULT 'Dinheiro', motivo TEXT NOT NULL DEFAULT '', usuario TEXT NOT NULL DEFAULT '', em TEXT NOT NULL);`,
+  // Curtidas da vitrine (camada social): uma por visitante anônimo, sem cadastro.
+  // produto '' é a curtida na própria loja; o visitante é guardado só como hash do token anônimo.
+  `CREATE TABLE curtidas (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE,
+     produto TEXT NOT NULL DEFAULT '', visitante TEXT NOT NULL,
+     criado TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+     UNIQUE (loja_id, produto, visitante));
+   CREATE INDEX curtidas_loja ON curtidas (loja_id, produto);`
 ];
 
 const JSON_LOJA = ['areas', 'cupons', 'grupos', 'categorias', 'config'];
