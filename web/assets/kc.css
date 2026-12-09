@@ -21,6 +21,7 @@ button{cursor:pointer}
 
 /* ---------- Marca ---------- */
 .marca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:.01em;text-decoration:none}
+.marca-logo{height:34px;width:auto;display:block;margin-bottom:2px}
 .marca .nome{display:inline-flex;align-items:center}
 .marca .k-antigo{display:inline-grid;grid-template-columns:repeat(2,7px);grid-template-rows:repeat(2,7px);gap:2px;transform:rotate(45deg);margin:0 7px 0 6px}
 .marca .k-antigo i{display:block;border-radius:2px}

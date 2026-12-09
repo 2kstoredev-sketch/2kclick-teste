@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Entrar · 2Kclick</title>
-<link rel="icon" href="assets/mascote.png">
+<link rel="icon" href="assets/favicon.ico">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <meta name="theme-color" content="#2a0032">
@@ -12,8 +12,23 @@
 <meta name="apple-mobile-web-app-title" content="2Kclick">
 <link rel="stylesheet" href="assets/kc.css">
 <link rel="stylesheet" href="assets/kzinho.css">
+<style>
+#splash{position:fixed;inset:0;z-index:999;background:#2a0032;display:grid;place-items:center;transition:opacity .6s ease;cursor:pointer}
+#splash.saindo{opacity:0;pointer-events:none}
+#splash img{width:min(560px,86vw);height:auto}
+@media(prefers-reduced-motion:reduce){#splash{display:none}}
+</style>
 </head>
 <body>
+<div id="splash" role="presentation"><img src="assets/splash.gif" alt=""></div>
+<script>
+(function(){var s=document.getElementById('splash');if(!s)return;
+var off=false;try{off=localStorage.getItem('2kclick.animacoes')==='off'||sessionStorage.getItem('2kclick.splash')==='1';}catch(e){}
+if(off||matchMedia('(prefers-reduced-motion: reduce)').matches){s.remove();return;}
+try{sessionStorage.setItem('2kclick.splash','1');}catch(e){}
+function fim(){if(!s.parentNode)return;s.classList.add('saindo');setTimeout(function(){s.remove();},650);}
+s.addEventListener('click',fim);setTimeout(fim,2800);})();
+</script>
 <main class="entrar">
   <div>
     <form class="cartao" id="form" novalidate>

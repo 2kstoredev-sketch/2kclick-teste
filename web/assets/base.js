@@ -182,19 +182,15 @@ const KC = (() => {
     return { falar };
   }
 
-  // Marca "2Kclick" com o K em mosaico colorido da logomarca K'INFOR (o mesmo desenho da 2kStore).
-  const marcaK = `<svg class="marca-k" viewBox="0 0 64 80" aria-hidden="true" focusable="false"><g>
- <polygon class="p1" points="4,0 22,0 4,40" fill="#2f7bff"/><polygon class="p2" points="22,0 22,40 4,40" fill="#19b5fe"/><polygon class="p3" points="4,40 22,40 22,80" fill="#1fcf7a"/><polygon class="p4" points="4,40 22,80 4,80" fill="#0f9d8a"/>
- <polygon class="p5" points="22,26 38,0 64,0" fill="#ff3ea5"/><polygon class="p6" points="22,26 64,0 22,52" fill="#b13cff"/>
- <polygon class="p7" points="30,42 64,80 38,80" fill="#ff7a18"/><polygon class="p8" points="30,42 38,80 22,60" fill="#ffd200"/><polygon class="p9" points="22,60 38,80 22,80" fill="#ff3d3d"/></g></svg>`;
-  const marca = (sub = 'Catálogo digital K\'INFOR', href = 'index.html') => `<a class="marca" href="${href}" aria-label="2Kclick"><span><span class="marca-nome" aria-hidden="true"><span>2</span>${marcaK}<span>click</span></span><small>${esc(sub)}</small></span></a>`;
+  // Marca "2kClick" oficial v3: wordmark sem placa (versão branca, para os fundos escuros do sistema).
+  const marca = (sub = 'Catálogo digital K\'INFOR', href = 'index.html') => `<a class="marca" href="${href}" aria-label="2Kclick"><span><img class="marca-logo" src="assets/logo-topo.png" alt="2Kclick"><small>${esc(sub)}</small></span></a>`;
   const propaganda = (titulo = 'Precisa de PDV, NFC-e, TEF e estoque?', texto = 'A K\'INFOR tem a 2kStore e o 2KPDV, ligados ao 2Kclick: o pedido do cardápio cai direto no caixa.') =>
     `<a class="propaganda" href="${SUPORTE.site}" target="_blank" rel="noopener"><img src="assets/kinfor-banner.jpg" alt="K'INFOR Sistema PDV e Delivery"><div><b>${esc(titulo)}</b><span>${esc(texto)}</span></div><span class="btn prim" style="color:#fff">Conheça</span></a>`;
-  const rodape = () => `<footer class="rodape-kinfor"><img src="assets/mascote.png" alt="">
+  const rodape = () => `<footer class="rodape-kinfor"><img src="assets/logo-rodape.png" alt="">
     <span>2Kclick ${VERSAO} · K'INFOR SISTEMA PDV · ${SUPORTE.telefone} · <a href="${SUPORTE.site}" target="_blank" rel="noopener">kinfor.com.br</a></span></footer>
     <div class="suporte">Suporte K'INFOR ${SUPORTE.horario} · <a href="https://wa.me/${SUPORTE.whatsapp}?text=${encodeURIComponent('Olá! Preciso de ajuda com o 2Kclick.')}" target="_blank" rel="noopener">Chamar no WhatsApp</a></div>`;
   // Rodapé discreto da loja do cliente final: propaganda gratuita em cada pedido.
-  const rodapeLoja = () => `<footer class="rodape-kinfor"><img src="assets/mascote.png" alt=""><span>Loja feita com <b>2Kclick</b> · <a href="${SUPORTE.site}" target="_blank" rel="noopener">K'INFOR Sistema PDV e Delivery</a> · quer uma loja assim? ${SUPORTE.telefone}</span></footer>`;
+  const rodapeLoja = () => `<footer class="rodape-kinfor"><img src="assets/logo-rodape-loja.png" alt=""><span>Loja feita com <b>2Kclick</b> · <a href="${SUPORTE.site}" target="_blank" rel="noopener">K'INFOR Sistema PDV e Delivery</a> · quer uma loja assim? ${SUPORTE.telefone}</span></footer>`;
 
   return { VERSAO, SUPORTE, brl, esc, param, $, $$, iniciais, hora, dataHora, minutos, reais, aviso, janela, copiar, ErroApi, mostrarErro, reportar,
     api, tentar, icone, aparencia, alternar, mascote, marca, propaganda, rodape, rodapeLoja };
