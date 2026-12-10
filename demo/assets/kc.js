@@ -2,7 +2,7 @@
 // Os dados ficam no navegador (localStorage). Na versão final vêm do servidor.
 'use strict';
 const KC = (() => {
-  const CHAVE = '2kclick.demo.v1';
+  const CHAVE = '2kclick.demo.v2'; // v2: lojas de exemplo com fotos
   let memoria = null; // usado quando o navegador não deixa gravar
 
   const copia = o => JSON.parse(JSON.stringify(o));

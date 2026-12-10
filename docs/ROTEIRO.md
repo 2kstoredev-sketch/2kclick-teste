@@ -24,11 +24,11 @@ Cada fase só avança quando a anterior roda bem com clientes reais.
 - [ ] Instalar na VPS e rodar com as lojas piloto
 
 ## Fase 2 — Delivery (passa quando: lojas do B2Food migradas)
-- [ ] Áreas de entrega por bairro, raio em km ou mapa
+- [x] Áreas de entrega por bairro e por raio em km com faixas (0.31.0); mapa ainda não
 - [ ] Pix online com baixa automática (intermediário a escolher)
 - [x] Horário por dia com 2 turnos abrindo e fechando sozinho, aceite automático, previsão com cor por atraso, formas de pagamento por loja (0.8.0)
 - [x] Pausa rápida da loja, pedido agendado, frete grátis, cupom em R$ com mínimo e validade (0.9.0)
-- [ ] Feriados e pausa programada de item
+- [x] Feriados e pausa programada de item (0.31.0)
 - [x] Comanda 80 mm com impressão automática (navegador) e caixa com acerto de motoboy (0.7.0)
 - [x] Fechamento de caixa completo com cancelamentos e estatísticas; opções da comanda (letra grande, sem adicionais, agrupada) (0.8.0)
 - [ ] Impressoras por setor (cozinha, caixa) pelo 2K Service
@@ -39,11 +39,11 @@ Cada fase só avança quando a anterior roda bem com clientes reais.
 ## Fase 3 — Crescimento (passa quando: integrações estáveis)
 - [ ] iFood e 99Food no mesmo quadro de pedidos
 - [x] Fidelidade por pedidos concluídos e avaliação do pedido (0.9.0)
-- [ ] Cashback
+- [x] Cashback: ganha ao concluir, usa na sacola, cancelamento devolve (0.32.0)
 - [ ] Disparos no WhatsApp (clientes sumidos, aniversariantes, promoção do dia)
-- [ ] Mesa e comanda por QR Code
+- [x] Mesa e comanda por QR Code
 - [x] Relatório de pedidos com período e busca, pedidos por cliente e planilha CSV (0.8.0)
-- [ ] Relatórios em PDF
+- [x] Relatórios em PDF, gerados no navegador (0.32.0)
 
 ## Fase 4 — Varejo e extras
 - [ ] Catálogo de varejo ligado ao estoque da 2kStore

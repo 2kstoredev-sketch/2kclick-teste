@@ -5,8 +5,11 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const R = require('./regras');
 
+const videoValido = (url, lojaId) => new RegExp(`^/fotos/${lojaId}/[A-Za-z0-9_-]+\\.(mp4|webm)$`).test(String(url));
+const SELOS = ['novidade', 'recomendado', 'promocao', 'gelada', 'picante', 'vegano'];
 const ICONES = ['pizza', 'copo', 'burger', 'bebida', 'camisa', 'vestido', 'tenis', 'prato', 'doce'];
-const fotoValida = (url, lojaId) => url === '' || new RegExp(`^/fotos/${lojaId}/[A-Za-z0-9_-]+\\.(jpg|png|webp)$`).test(String(url));
+// Foto enviada pela loja ou uma das fotos ilustradas que vêm com os modelos de cardápio (/assets/demo/).
+const fotoValida = (url, lojaId) => url === '' || new RegExp(`^/fotos/${lojaId}/[A-Za-z0-9_-]+\\.(jpg|png|webp)$`).test(String(url)) || /^\/assets\/demo\/[a-z0-9-]+\.jpg$/.test(String(url));
 
 // Item completo vindo do editor. Mantém id, destaque, disponibilidade e variações (roupas) do item atual.
 function validarItem(loja, atual, b) {
@@ -54,6 +57,18 @@ function validarItem(loja, atual, b) {
   const grupos = Array.isArray(b.grupos) ? [...new Set(b.grupos.map(String))] : [];
   grupos.forEach(g => { if (!loja.grupos[g]) R.falha('Um grupo de adicionais escolhido não existe mais. Atualize a tela.'); });
   if (grupos.length) it.grupos = grupos; else delete it.grupos;
+  // Preço "De" (riscado na vitrine, com a % de desconto): precisa ser maior que o preço de agora.
+  if ('precoDe' in b) {
+    const de = b.precoDe === '' || b.precoDe === null || b.precoDe === 0 ? 0 : R.inteiro(b.precoDe, 1, 10000000);
+    if (de === null) R.falha('Preço "De" inválido. Deixe em branco para não mostrar.');
+    if (de && de <= it.preco) R.falha(`O preço "De" (riscado) precisa ser maior que o preço de agora (${R.reais(it.preco)}).`);
+    if (de) it.precoDe = de; else delete it.precoDe;
+  } else if (it.precoDe && it.precoDe <= it.preco) delete it.precoDe;
+  // Vídeo curto do produto (enviado pela loja). '' tira o vídeo.
+  if ('video' in b) { const v = String(b.video || ''); if (v && !videoValido(v, loja.id)) R.falha('Vídeo inválido. Envie o vídeo de novo.'); if (v) it.video = v; else delete it.video; }
+  // Selos do produto (Novidade, Recomendado…) e "Serve N pessoas".
+  if ('selos' in b) { const s = (Array.isArray(b.selos) ? b.selos : []).filter(x => SELOS.includes(x)); if (s.length) it.selos = [...new Set(s)]; else delete it.selos; }
+  if ('serve' in b) { const n = b.serve === '' || b.serve === null || b.serve === 0 ? 0 : R.inteiro(b.serve, 1, 30); if (n === null) R.falha('"Serve quantas pessoas" vai de 1 a 30.'); if (n) it.serve = n; else delete it.serve; }
   return it;
 }
 
@@ -67,7 +82,8 @@ function validarGrupo(b) {
     const on = R.texto(o.nome, 50), op = R.inteiro(o.preco ?? 0, 0, 10000000);
     if (!on) R.falha(`Dê um nome à opção ${n + 1}.`);
     if (op === null) R.falha(`Preço inválido na opção "${on}". Use 0 para grátis.`);
-    return { nome: on, preco: op };
+    const od = R.texto(o.desc, 120);
+    return od ? { nome: on, preco: op, desc: od } : { nome: on, preco: op };
   });
   const min = R.inteiro(b.min, 0, 50), max = R.inteiro(b.max, 1, 80);
   if (min === null || max === null) R.falha('Informe o mínimo (0 = opcional) e o máximo de escolhas.');
@@ -128,4 +144,16 @@ function salvarFoto(pasta, lojaId, dataUrl) {
   return `/fotos/${lojaId}/${nome}`;
 }
 
-module.exports = { validarItem, validarGrupo, validarGrade, mover, salvarFoto, fotoValida, ICONES };
+// Vídeo enviado pelo painel (corpo binário). Confere o tipo pelo conteúdo: MP4/MOV (ftyp) ou WebM.
+function salvarVideo(pasta, lojaId, buf) {
+  if (!buf || buf.length < 1000) R.falha('Envie um vídeo em MP4, MOV ou WebM.');
+  const mp4 = buf.slice(4, 8).toString() === 'ftyp', webm = buf.slice(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  if (!mp4 && !webm) R.falha('O arquivo enviado não é um vídeo MP4, MOV ou WebM.');
+  const dir = path.join(pasta, String(lojaId));
+  fs.mkdirSync(dir, { recursive: true });
+  const nome = crypto.randomBytes(9).toString('base64url') + (webm ? '.webm' : '.mp4');
+  fs.writeFileSync(path.join(dir, nome), buf);
+  return `/fotos/${lojaId}/${nome}`;
+}
+
+module.exports = { SELOS, videoValido, salvarVideo, validarItem, validarGrupo, validarGrade, mover, salvarFoto, fotoValida, ICONES };

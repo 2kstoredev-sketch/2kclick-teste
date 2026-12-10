@@ -6,9 +6,9 @@
   const app = $('#app');
   const lojaParam = KC.param('loja'); // a revenda entra informando a loja
   const q = lojaParam ? '?loja=' + encodeURIComponent(lojaParam) : '';
-  let loja = null, pedidos = [], eu = null, entregadores = [];
+  let loja = null, pedidos = [], eu = null, entregadores = [], chamados = [];
   let aba = location.hash.slice(1) || 'pedidos';
-  $('#marca').innerHTML = KC.marca('Painel do lojista', 'painel.html' + q);
+  $('#marca').innerHTML = KC.marca('Painel do lojista', '/painel' + q);
 
   const COLUNAS = [{ id: 'novo', nome: 'Novos' }, { id: 'preparo', nome: 'Em preparo' }, { id: 'saida', nome: 'Pronto ou saiu' },
     { id: 'entregue', nome: 'Concluídos' }, { id: 'cancelado', nome: 'Recusados' }];
@@ -20,42 +20,7 @@
   const linkLoja = () => `/loja/${loja.slug}`;
   // PDV online: a própria vitrine em modo balcão (tamanhos, meio a meio e adicionais prontos), lançando direto no painel e no caixa.
   const linkBalcao = () => `/loja/${loja.slug}?balcao=1${lojaParam ? '&loja=' + encodeURIComponent(lojaParam) : ''}`;
-  const ORIGEM_TXT = { balcao: 'Balcão', whatsapp: 'WhatsApp', telefone: 'Telefone', mesa: 'Mesa', outro: 'Outro', cardapio: 'Cardápio digital' };
-
-  // ---------- Plano e upgrade ----------
-  const METRICA_TXT = { produtos: 'produtos cadastrados', pedidosHoje: 'pedidos de hoje', faturamentoMes: 'faturamento do mês' };
-  const valorUso = (chave, valor) => chave === 'faturamentoMes' ? brl(valor) : Number(valor).toLocaleString('pt-BR');
-  const linkUpgrade = () => {
-    const u = loja.usoPlano || {}, metrica = u.metricas && u.alerta ? u.metricas[u.alerta] : null;
-    const texto = `Olá! Quero fazer upgrade do plano da minha loja ${loja.nome} no 2kclick. Plano atual: ${u.plano ? u.plano.nome : loja.plano}.` +
-      (metrica ? ` Uso de ${METRICA_TXT[u.alerta]}: ${valorUso(u.alerta, metrica.uso)} de ${valorUso(u.alerta, metrica.limite)} (${metrica.percentual}%).` : '');
-    return `https://wa.me/5585987653651?text=${encodeURIComponent(texto)}`;
-  };
-  const barraUso = chave => {
-    const m = loja.usoPlano.metricas[chave];
-    const cor = m.nivel === 'limite' ? 'var(--erro)' : m.nivel === 'atencao' ? 'var(--aviso)' : 'var(--ok)';
-    return `<div class="barra"><span>${esc(METRICA_TXT[chave])}</span><span style="display:block;height:10px;border-radius:6px;background:#22002a;overflow:hidden"><i style="display:block;height:100%;width:${m.percentual}%;background:${cor}"></i></span><b>${valorUso(chave, m.uso)} de ${valorUso(chave, m.limite)} · ${m.percentual}%</b></div>`;
-  };
-  function cartaoPlano(detalhado = false) {
-    const u = loja.usoPlano;
-    if (!u || !u.plano || !u.metricas) return '';
-    if (!detalhado && !u.alerta) return '';
-    const m = u.alerta ? u.metricas[u.alerta] : null;
-    const titulo = detalhado ? `Plano ${esc(u.plano.nome)} · ${brl(u.plano.mensal)}/mês` : m.nivel === 'limite' ? 'Sua loja atingiu um limite do plano' : 'Sua loja está perto de um limite do plano';
-    const nota = !u.alerta ? 'Acompanhe o uso da loja e planeje o próximo passo sem surpresas.' :
-      u.alerta === 'produtos' ? (m.nivel === 'limite' ? 'Novos produtos ficam pausados até o upgrade; os produtos atuais continuam vendendo normalmente.' : 'Quando chegar ao limite, novos produtos ficam pausados; os atuais continuam vendendo.') :
-      'Pedidos e vendas continuam normalmente. O upgrade só amplia a capacidade da loja.';
-    const proximo = u.plano.proximo ? `<p class="sub" style="margin:10px 0 0">Próximo plano: <b>${esc(u.plano.proximo.nome)}</b> · ${brl(u.plano.proximo.mensal)}/mês · até ${valorUso('produtos', u.plano.proximo.limites.produtos)} produtos, ${valorUso('pedidosHoje', u.plano.proximo.limites.pedidosDia)} pedidos por dia e ${brl(u.plano.proximo.limites.faturamentoMes)} por mês.</p>` : '<p class="sub" style="margin:10px 0 0">Sua loja já está no maior plano.</p>';
-    return `<section class="cartao" style="max-width:${detalhado ? '720px' : 'none'};margin-bottom:16px;border-color:${u.alerta ? 'var(--aviso)' : 'var(--borda)'}">
-      <div class="linha"><div><h3 style="margin:0">${titulo}</h3><p class="sub" style="margin:4px 0 0">${esc(nota)}</p></div><span class="espaco"></span>
-      ${u.plano.proximo ? `<a class="btn prim" href="${linkUpgrade()}" target="_blank" rel="noopener">Fazer upgrade</a>` : ''}</div>
-      <div class="barras" style="margin-top:14px">${['produtos', 'pedidosHoje', 'faturamentoMes'].map(barraUso).join('')}</div>${proximo}</section>`;
-  }
-  function janelaUpgrade() {
-    KC.janela(`<h2>Limite de produtos atingido</h2><p>Seu plano atual permite até ${valorUso('produtos', loja.usoPlano.metricas.produtos.limite)} produtos. Os produtos atuais continuam vendendo; para cadastrar mais, faça upgrade.</p>
-      ${loja.usoPlano.plano.proximo ? `<p>Próximo plano: <b>${esc(loja.usoPlano.plano.proximo.nome)}</b>, com até ${valorUso('produtos', loja.usoPlano.plano.proximo.limites.produtos)} produtos.</p>` : ''}
-      <div class="linha"><span class="espaco"></span><button class="btn" data-fechar>Agora não</button><a class="btn prim" href="${linkUpgrade()}" target="_blank" rel="noopener">Falar com a equipe 2kclick</a></div>`);
-  }
+  const ORIGEM_TXT = { balcao: 'Balcão', whatsapp: 'WhatsApp', telefone: 'Telefone', mesa: 'Mesa', totem: 'Totem', outro: 'Outro', cardapio: 'Cardápio digital' };
 
   // ---------- Topo ----------
   function cabecalho() {
@@ -67,14 +32,17 @@
       <button class="btn" id="abrirFechar">${loja.aberta ? 'Fechar agora' : 'Abrir agora'}</button>
       <a class="btn prim" href="${linkLoja()}" target="_blank" rel="noopener">${icone('olho')} Ver minha loja</a>
     </div>
-    ${loja.problemas && loja.problemas.length ? `<details class="cartao aviso-corrigir" style="border-color:#8a6d1f;margin-bottom:16px;padding:10px 14px" ${celular() ? '' : 'open'}><summary>${loja.problemas.length} ponto(s) para a loja funcionar bem</summary><ul class="problemas">${loja.problemas.map(p => `<li>${esc(p)}</li>`).join('')}</ul></details>` : ''}
-    ${cartaoPlano(false)}`;
+    ${loja.problemas && loja.problemas.length ? `<details class="cartao aviso-corrigir" style="border-color:#8a6d1f;margin-bottom:16px;padding:10px 14px" ${celular() ? '' : 'open'}><summary>${loja.problemas.length} ponto(s) para a loja funcionar bem</summary><ul class="problemas">${loja.problemas.map(p => `<li>${esc(p)}</li>`).join('')}</ul></details>` : ''}`;
   }
 
   function desenhar() {
     if (!loja) return;
     $$('#abas button').forEach(b => b.classList.toggle('ativo', b.dataset.aba === aba));
-    const corpo = { pedidos: telaPedidos, cardapio: telaCardapio, loja: telaLoja, caixa: telaCaixa, relatorios: telaRelatorios, integracoes: telaIntegracoes, conta: telaConta }[aba] || telaPedidos;
+    // Aba Agenda: lojas de serviço (barbearia, salão, estética, studios) ou quem já ligou a agenda.
+    const temAgenda = /barbearia|sal[aã]o|est[eé]tica|tatuagem|c[ií]lios|manicure|studio/i.test(loja.segmento || '') || !!(loja.config.agenda || {}).ativo;
+    $('#abas [data-aba="agenda"]').hidden = !temAgenda;
+    KC.painelCtx = { q, loja: () => loja, eu: () => eu, desenhar: () => desenhar(), aba: () => aba };
+    const corpo = { visao: () => KC.telaVisao(), agenda: () => KC.telaAgenda(), pedidos: telaPedidos, cardapio: telaCardapio, loja: telaLoja, caixa: telaCaixa, relatorios: telaRelatorios, integracoes: telaIntegracoes, conta: telaConta }[aba] || telaPedidos;
     app.innerHTML = cabecalho() + corpo() + KC.rodape();
     $('#abrirFechar').onclick = KC.tentar(async () => {
       loja = await KC.api('PATCH', '/api/painel/loja' + q, { aberta: !loja.aberta });
@@ -83,22 +51,34 @@
     const pz = $('#pausar'), fp = $('#fimPausa');
     if (pz) pz.onchange = KC.tentar(async () => { if (!pz.value) return; loja = await KC.api('POST', '/api/painel/pausa' + q, { minutos: +pz.value }); KC.aviso(`Pedidos pausados até ${KC.hora(loja.config.pausaAte)}. A loja volta sozinha.`); desenhar(); });
     if (fp) fp.onclick = KC.tentar(async () => { loja = await KC.api('POST', '/api/painel/pausa' + q, { minutos: 0 }); KC.aviso('A loja voltou a receber pedidos.'); desenhar(); });
-    ({ pedidos: ligarPedidos, cardapio: ligarCardapio, loja: ligarLoja, caixa: ligarCaixa, relatorios: ligarRelatorios, integracoes: ligarIntegracoes, conta: ligarConta })[aba]?.();
+    ({ visao: () => KC.ligarVisao(), agenda: () => KC.ligarAgenda(), pedidos: ligarPedidos, cardapio: ligarCardapio, loja: ligarLoja, caixa: ligarCaixa, relatorios: ligarRelatorios, integracoes: ligarIntegracoes, conta: ligarConta })[aba]?.();
   }
 
   // ---------- Pedidos ----------
   // No celular as colunas viram abas: uma lista por vez, com botões grandes.
   const celular = () => matchMedia('(max-width: 760px)').matches;
   let colunaCel = null;
+  // Chamados das mesas (QR Code): garçom e conta, com o botão Atender.
+  const desde = iso => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 1 ? 'agora' : `há ${m} min`; };
+  const nomeChamado = c => `${c.mesa.tipo === 'comanda' ? 'Comanda' : 'Mesa'} ${c.mesa.numero}`;
+  function faixaChamados() {
+    const abertos = chamados.filter(c => !c.atendido);
+    if (!abertos.length) return '';
+    const mudo = prefsSom().chamado === 'desligado';
+    return `<div class="chamados-faixa"><h4 style="display:flex;align-items:center;gap:8px">🔔 Chamados das mesas (${abertos.length})<span class="espaco" style="flex:1"></span>
+      <button type="button" class="btn peq" id="somFaixa" title="Som do chamado neste aparelho (escolha o som em Conta › Sons do painel)">${mudo ? '🔕 Sem som' : '🔔 Com som'}</button></h4>${abertos.map(c => `<div class="chamado-l novo"><b>${esc(nomeChamado(c))}</b>
+      <span>${c.tipo === 'conta' ? `🧾 pediu a conta${c.pagamento ? ' · ' + esc(c.pagamento) : ''}${c.pessoas > 1 ? ` · dividir em ${c.pessoas}` : ''}${c.conta && c.conta.total ? ` · ${brl(c.conta.total)} pelo celular` : ''}` : '🙋 chamou o garçom'}${c.obs ? ' · ' + esc(c.obs) : ''}</span>
+      <span class="sub">${desde(c.criado)}</span><span class="espaco"></span><button class="btn prim peq" data-atender="${c.id}">${icone('check')} Atender</button></div>`).join('')}</div>`;
+  }
   function telaPedidos() {
     if (celular()) {
       const conta = id => pedidos.filter(p => colunaDe(p.status) === id).length;
       if (!colunaCel) colunaCel = conta('novo') ? 'novo' : conta('preparo') ? 'preparo' : conta('saida') ? 'saida' : 'novo';
       const ps = pedidos.filter(p => colunaDe(p.status) === colunaCel).slice(0, ['entregue', 'cancelado'].includes(colunaCel) ? 30 : 200);
-      return `${pedirAvisos()}<a class="btn prim" style="width:100%;justify-content:center;margin-bottom:10px" href="${linkBalcao()}" target="_blank" rel="noopener">${icone('mais')} Lançar pedido</a><div class="abas-pedidos" role="tablist">${COLUNAS.map(c => `<button role="tab" data-col="${c.id}" class="${c.id === colunaCel ? 'sel' : ''} ${c.id === 'novo' && conta('novo') ? 'tem-novo' : ''}">${c.nome}<b>${conta(c.id)}</b></button>`).join('')}</div>
+      return `${faixaChamados()}${pedirAvisos()}<a class="btn prim" style="width:100%;justify-content:center;margin-bottom:10px" href="${linkBalcao()}" target="_blank" rel="noopener">${icone('mais')} Lançar pedido</a><div class="abas-pedidos" role="tablist">${COLUNAS.map(c => `<button role="tab" data-col="${c.id}" class="${c.id === colunaCel ? 'sel' : ''} ${c.id === 'novo' && conta('novo') ? 'tem-novo' : ''}">${c.nome}<b>${conta(c.id)}</b></button>`).join('')}</div>
         <div class="lista-pedidos">${ps.map(cartaoPedido).join('') || `<p class="sub" style="text-align:center;padding:24px 0">${colunaCel === 'novo' ? 'Nenhum pedido novo. Quando chegar, toca o aviso e aparece aqui.' : 'Nenhum pedido aqui.'}</p>`}</div>`;
     }
-    return `${pedirAvisos()}<div class="linha" style="margin-bottom:10px"><a class="btn prim" href="${linkBalcao()}" target="_blank" rel="noopener">${icone('mais')} Lançar pedido (balcão, WhatsApp, telefone)</a><p class="sub" style="margin:0">Os pedidos chegam aqui na hora, com aviso sonoro.</p><span class="espaco"></span>${LEGENDA}</div>
+    return `${faixaChamados()}${pedirAvisos()}<div class="linha" style="margin-bottom:10px"><a class="btn prim" href="${linkBalcao()}" target="_blank" rel="noopener">${icone('mais')} Lançar pedido (balcão, WhatsApp, telefone)</a><p class="sub" style="margin:0">Os pedidos chegam aqui na hora, com aviso sonoro.</p><span class="espaco"></span>${LEGENDA}</div>
       <div class="quadro">${COLUNAS.map(c => {
         const ps = pedidos.filter(p => colunaDe(p.status) === c.id).slice(0, c.id === 'entregue' || c.id === 'cancelado' ? 15 : 100);
         return `<section class="coluna"><h3>${c.nome}<span>${pedidos.filter(p => colunaDe(p.status) === c.id).length}</span></h3>${ps.map(cartaoPedido).join('') || '<p class="sub" style="font-size:13px;margin:4px">Nenhum.</p>'}</section>`;
@@ -136,14 +116,14 @@
     return `<article class="pedido ${p.status === 'novo' ? 'novo' : ''} ${classeTempo(p)}">
       <div class="linha" style="justify-content:space-between"><b>#${p.numero} · ${esc(p.cliente)}</b><span class="linha tempo-linha" style="gap:6px" data-tempo="${p.numero}">${tempoDoPedido(p)}</span></div>
       <div class="sub" style="margin:2px 0 0">${p.tipo === 'entrega' ? 'Entrega · ' + esc(p.bairro) + '<br>' + esc(p.endereco) : p.tipo === 'mesa' ? '<b>' + esc(nomeMesaP(p)) + '</b> · pedido pelo QR Code' : 'Retirada'} · ${esc(p.pagamento)}</div>
-      ${p.origem && p.origem !== 'cardapio' ? `<span class="etiqueta st-ativa" style="margin:2px 0;font-size:11px">${esc(ORIGEM_TXT[p.origem] || p.origem)} · lançado na loja</span>` : ''}
+      ${p.origem && p.origem !== 'cardapio' ? `<span class="etiqueta st-ativa" style="margin:2px 0;font-size:11px">${esc(ORIGEM_TXT[p.origem] || p.origem)}${p.origem === 'totem' ? ' · autoatendimento' : ' · lançado na loja'}</span>` : ''}
       ${p.revisar !== null && p.revisar !== undefined ? `<div class="alerta-revisar">⚠ Cliente marcado: ${esc(p.revisar)}. Confira antes de aceitar.</div>` : ''}
       ${p.agendado ? `<div class="etiqueta st-implantacao" style="margin:4px 0">${icone('relogio', 'mini-ic')} Agendado para ${KC.dataHora(p.agendado)}</div>` : ''}
       <ul>${p.itens.map(i => `<li>${i.qtd}× ${esc(i.nome)}${i.detalhe ? `<br><small>${esc(i.detalhe)}</small>` : ''}</li>`).join('')}</ul>
       ${p.obs ? `<div class="obs-pedido"><b>Obs.:</b> ${esc(p.obs)}</div>` : ''}
       ${p.cpf || p.fidelidade || p.nota ? `<div class="sub" style="margin:2px 0;font-size:12px">${[p.cpf ? 'CPF/CNPJ na nota: ' + esc(p.cpf) : '', p.fidelidade ? '★ desconto da fidelidade' : '', p.nota ? `avaliação ${'★'.repeat(p.nota)}${p.comentario ? ' · “' + esc(p.comentario) + '”' : ''}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
       ${p.tipo === 'entrega' && ['preparo', 'saiu'].includes(p.status) ? `<div class="linha" style="gap:6px;margin:4px 0">${p.entregador ? `<span class="sub" style="margin:0">Motoboy: <b style="color:#fff">${esc(p.entregador)}</b></span>` : ''}
-        <button class="btn peq" data-motoboy="${p.numero}">${p.entregador ? 'Trocar' : 'Escolher motoboy'}</button></div>` : ''}
+        <button class="btn peq" data-motoboy="${p.numero}">${p.entregador ? 'Trocar' : 'Escolher motoboy'}</button><button class="btn peq" data-linkent="${p.numero}" title="Link para o motoboy iniciar a entrega e o cliente ver a moto ao vivo">${icone('link')} Link do motoboy</button></div>` : ''}
       ${avisosDoPedido(p)}
       <div class="rodape-p"><b>${brl(p.total)}</b>
         <span class="linha" style="gap:6px"><button class="btn peq" data-bloquear="${p.numero}" title="Bloquear este cliente (trote, calote)">⛔</button><button class="btn peq" data-imprimir="${p.numero}" title="Imprimir comanda">${icone('impressora')}</button>
@@ -212,6 +192,16 @@
     });
   }
   function ligarPedidos() {
+    const sf = $('#somFaixa');
+    if (sf) sf.onclick = () => { const p = prefsSom(), mudo = p.chamado === 'desligado';
+      guardarSom({ chamado: mudo ? (p.ultimoChamado || 'campainha') : 'desligado', ultimoChamado: mudo ? p.ultimoChamado : p.chamado });
+      KC.aviso(mudo ? 'Som do chamado ligado neste aparelho.' : 'Chamado sem som neste aparelho. O aviso continua na tela.'); if (mudo) somChamado(); desenhar(); };
+    $$('[data-atender]').forEach(b => b.onclick = KC.tentar(async () => {
+      b.disabled = true;
+      try { await KC.api('POST', `/api/painel/chamados/${b.dataset.atender}/atender${q}`); } catch (e) { if (e.status !== 409) throw e; }
+      const c = chamados.find(x => x.id === +b.dataset.atender); if (c) c.atendido = new Date().toISOString();
+      KC.aviso('Chamado atendido. O cliente vê na tela da mesa.'); desenhar();
+    }));
     $$('[data-bloquear]').forEach(b => b.onclick = () => {
       const p = pedidos.find(x => x.numero === +b.dataset.bloquear);
       bloquearCliente({ whatsapp: p.whatsapp, nome: p.cliente }, async () => { pedidos = await KC.api('GET', '/api/painel/pedidos' + q); desenhar(); });
@@ -223,6 +213,16 @@
       if (novo === 'saiu' && !p.entregador) { escolherMotoboy(p, ent => mudarStatus(p.numero, 'saiu', ent)); return; }
       b.disabled = true;
       await mudarStatus(p.numero, novo);
+    }));
+    $$('[data-linkent]').forEach(b => b.onclick = KC.tentar(async () => {
+      const p = pedidos.find(x => x.numero === +b.dataset.linkent), r = await KC.api('POST', `/api/painel/pedidos/${p.numero}/link-entrega${q}`, {});
+      KC.janela(`<h2>Link do motoboy · pedido #${p.numero}</h2><p class="sub">O motoboy abre no celular, toca em <b>Iniciar entrega</b> e o cliente passa a ver a moto chegando. Com o WhatsApp oficial ligado, o link já vai junto da mensagem da entrega.</p>
+        <input class="busca" id="lkEnt" readonly value="${esc(r.link)}" style="width:100%">
+        <div class="linha" style="margin-top:12px;gap:8px"><button class="btn" id="lkNovo" title="Use se o link foi parar com a pessoa errada">Gerar outro link</button><span class="espaco"></span><button class="btn" id="lkCopiar">Copiar</button>
+        <a class="btn prim" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`Entrega nº ${p.numero} · ${p.cliente}\n${p.endereco || ''} · ${p.bairro || ''}\nIniciar a entrega: ${r.link}`)}">${icone('zap')} Enviar no WhatsApp</a></div>`, (j, fechar) => {
+        $('#lkCopiar', j).onclick = () => KC.copiar(r.link, 'Link copiado.');
+        $('#lkNovo', j).onclick = KC.tentar(async () => { const n = await KC.api('POST', `/api/painel/pedidos/${p.numero}/link-entrega${q}`, { novo: true }); $('#lkEnt', j).value = n.link; r.link = n.link; KC.aviso('Link novo gerado. O antigo parou de funcionar.'); });
+      });
     }));
     $$('[data-motoboy]').forEach(b => b.onclick = () => {
       const p = pedidos.find(x => x.numero === +b.dataset.motoboy);
@@ -248,17 +248,39 @@
   }
 
   // Aviso sonoro (sem arquivo de áudio). Navegadores só liberam som depois de um clique na página.
+  // Cada aparelho escolhe o som do pedido novo e o do chamado da mesa (ou sem som), o volume e se o chamado repete até alguém atender.
   let audio;
-  function bip() {
+  const SONS = [['bip', 'Bip'], ['campainha', 'Campainha'], ['sino', 'Sino'], ['dingdong', 'Ding-dong'], ['alerta', 'Alerta forte'], ['desligado', 'Sem som']];
+  const CH_SONS = '2kclick.sons';
+  function prefsSom() {
+    let p = {}; try { p = JSON.parse(localStorage.getItem(CH_SONS) || '{}'); } catch { p = {}; }
+    const ok = v => SONS.some(x => x[0] === v);
+    return { pedido: ok(p.pedido) ? p.pedido : 'bip', chamado: ok(p.chamado) ? p.chamado : 'campainha', volume: Number.isFinite(p.volume) ? Math.max(5, Math.min(100, p.volume)) : 80, repetir: p.repetir !== false,
+      ultimoChamado: ok(p.ultimoChamado) && p.ultimoChamado !== 'desligado' ? p.ultimoChamado : 'campainha' };
+  }
+  const guardarSom = p => { try { localStorage.setItem(CH_SONS, JSON.stringify({ ...prefsSom(), ...p })); } catch { /* sem armazenamento */ } };
+  function tocarSom(nome, volume = prefsSom().volume) {
+    if (!nome || nome === 'desligado') return;
     try {
       audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      [0, .18, .36].forEach(t => {
+      const agora = audio.currentTime, vol = .32 * volume / 100;
+      const nota = (freq, ini, dur, tipo = 'sine', ganho = 1) => {
         const o = audio.createOscillator(), g = audio.createGain();
-        o.frequency.value = 880; g.gain.setValueAtTime(.2, audio.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + t + .15);
-        o.connect(g); g.connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .16);
-      });
+        o.type = tipo; o.frequency.value = freq;
+        g.gain.setValueAtTime(.0001, agora + ini); g.gain.exponentialRampToValueAtTime(vol * ganho, agora + ini + .01); g.gain.exponentialRampToValueAtTime(.0001, agora + ini + dur);
+        o.connect(g); g.connect(audio.destination); o.start(agora + ini); o.stop(agora + ini + dur + .02);
+      };
+      if (nome === 'bip') [0, .18, .36].forEach(t => nota(880, t, .15));
+      if (nome === 'campainha') [0, .7].forEach(b => { for (let k = 0; k < 14; k++) nota(k % 2 ? 1318 : 1046, b + k * .035, .06, 'triangle', .9); });
+      if (nome === 'sino') [[1047, 0], [1319, .22], [1568, .44]].forEach(([f, t]) => { nota(f, t, 1.3); nota(f * 2.01, t, .6, 'sine', .25); });
+      if (nome === 'dingdong') { nota(659, 0, 1.1, 'triangle'); nota(1318, 0, .5, 'sine', .2); nota(523, .5, 1.4, 'triangle'); nota(1046, .5, .6, 'sine', .2); }
+      if (nome === 'alerta') for (let k = 0; k < 6; k++) nota(k % 2 ? 988 : 740, k * .13, .11, 'square', .55);
     } catch { /* sem áudio */ }
   }
+  const bip = () => tocarSom(prefsSom().pedido);
+  const somChamado = () => tocarSom(prefsSom().chamado);
+  // Chamado sem atender: toca de novo a cada 30 s (se o aparelho quiser).
+  setInterval(() => { if (prefsSom().repetir && chamados.some(c => !c.atendido && Date.now() - Date.parse(c.criado) > 25000)) somChamado(); }, 30000);
   document.addEventListener('click', () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { /* ignora */ } }, { once: true });
 
   // ---------- Cardápio ----------
@@ -287,6 +309,7 @@
             <button class="btn peq mover" data-movitem="${esc(c.id)}|${esc(i.id)}" data-dir="1" ${ii < c.itens.length - 1 ? '' : 'disabled'} aria-label="Descer item">↓</button>
             <button class="btn peq prim" data-editar="${esc(c.id)}|${esc(i.id)}">${icone('lapis')} Editar</button>
             <button class="btn peq" data-dupitem="${esc(c.id)}|${esc(i.id)}" title="Duplicar este item (depois é só renomear e mudar o preço)">⧉</button>
+            <button class="btn peq ${i.pausaAte && Date.parse(i.pausaAte) > Date.now() ? 'prim' : ''}" data-pausaitem="${esc(c.id)}|${esc(i.id)}" title="${i.pausaAte && Date.parse(i.pausaAte) > Date.now() ? 'Pausa programada até ' + esc(new Date(i.pausaAte).toLocaleString('pt-BR')) : 'Programar uma pausa: o item some da vitrine e volta sozinho'}">⏸</button>
             <button class="btn peq" data-link="${esc(i.id)}" title="Copiar o link deste produto">${icone('link')}</button>
           </div></div>`).join('') || '<p class="sub">Nenhum item nesta categoria.</p>'}</div>`).join('')}
       ${Object.keys(loja.grupos).length ? `<p class="sub" style="font-size:13px">Grupos de adicionais: ${Object.entries(loja.grupos).map(([g, G]) => `${esc(G.nome)} (${usoGrupo(g)} itens)`).join(' · ')}</p>` : ''}`;
@@ -304,17 +327,24 @@
     const novo = !item;
     const v = item && item.variacoes;
     const st = { fotos: item ? (item.fotos || (item.foto ? [item.foto] : [])).slice() : [], tamanhos: item && item.tamanhos ? item.tamanhos.map(t => ({ ...t })) : [], grupos: item ? [...(item.grupos || [])] : [],
-      grade: v ? { cores: v.cores.slice(), tamanhos: v.tamanhos.slice(), estoque: { ...v.estoque }, fotoDaCor: { ...(v.fotoDaCor || {}) } } : null };
+      video: item && item.video || '', grade: v ? { cores: v.cores.slice(), tamanhos: v.tamanhos.slice(), estoque: { ...v.estoque }, fotoDaCor: { ...(v.fotoDaCor || {}) } } : null };
     const reais = c => (c / 100).toFixed(2).replace('.', ',');
     KC.janela(`<h2>${novo ? 'Novo item' : 'Editar item'}</h2>
       <h3 style="margin:0 0 6px;font-size:15px">Fotos <span class="sub" style="font-weight:500;font-size:12px">(até 10; a primeira é a capa. Mostre frente, costas, detalhes, cores…)</span></h3>
       <div class="galeria-editor" id="previa"></div>
       <p style="margin:8px 0 14px"><button class="btn peq" id="trocarFoto">${icone('mais')} Adicionar fotos</button></p>
+      <h3 style="margin:0 0 6px;font-size:15px">Vídeo <span class="sub" style="font-weight:500;font-size:12px">(opcional: até 30 s e 25 MB, MP4 ou MOV do celular. Roda sozinho, sem som, na janela do produto)</span></h3>
+      <div id="blocoVideo"></div>
       <label class="campo">Nome<input id="nome" maxlength="60" value="${esc(item ? item.nome : '')}"></label><br>
       <label class="campo">Descrição (o que vem no item)<input id="desc" maxlength="200" value="${esc(item ? item.desc || '' : '')}"></label><br>
       <label class="campo">Código no PDV ou ERP (opcional: vai junto no pedido para a integração)<input id="codigo" maxlength="40" value="${esc(item ? item.codigo || '' : '')}"></label><br>
       <label class="campo">Categoria<select id="cat">${loja.categorias.map(c => `<option value="${esc(c.id)}" ${c.id === catId ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label><br>
       <div id="blocoPreco"></div>
+      <div class="linha" style="margin-top:10px"><label class="campo" style="flex:1">Preço "De" riscado (R$, opcional)<input id="precoDe" inputmode="decimal" placeholder="Ex.: 45,90" value="${item && item.precoDe ? reais(item.precoDe) : ''}"></label>
+        <label class="campo" style="flex:1">Serve quantas pessoas (opcional)<input id="serve" inputmode="numeric" maxlength="2" placeholder="Ex.: 2" value="${item && item.serve ? item.serve : ''}"></label></div>
+      <p class="sub" style="font-size:12px;margin:4px 0 8px">Com o preço "De", a vitrine mostra <s>R$ 45,90</s> por R$ 39,90 e a % de desconto. Selos que aparecem no produto:</p>
+      <div class="selos-ed">${[['novidade', 'Novidade'], ['recomendado', 'Recomendado'], ['promocao', 'Promoção'], ['gelada', '🧊 Bebida gelada'], ['picante', '🌶️ Picante'], ['vegano', '🌱 Vegano']]
+        .map(([k, n]) => `<label class="chave"><input type="checkbox" data-selo="${k}" ${item && (item.selos || []).includes(k) ? 'checked' : ''}>${n}</label>`).join('')}</div>
       <label class="chave" style="margin:16px 0 4px;font-size:14px;color:#fff"><input type="checkbox" id="usaGrade" ${st.grade ? 'checked' : ''}>Produto com grade de cor e tamanho, com estoque (roupas, calçados)</label>
       <div id="blocoGrade"></div>
       <div id="blocoTamanhos"><h3 style="margin:16px 0 6px;font-size:15px">Tamanhos <span class="sub" style="font-weight:500;font-size:12px">(opcional: P/M/G, 300 ml/500 ml… cada um com seu preço)</span></h3>
@@ -327,6 +357,8 @@
           <div class="mini-acoes"><button type="button" class="btn peq" data-fmov="${n}" data-dir="-1" ${n ? '' : 'disabled'} aria-label="Mover para a esquerda">←</button><button type="button" class="btn peq" data-fmov="${n}" data-dir="1" ${n < st.fotos.length - 1 ? '' : 'disabled'} aria-label="Mover para a direita">→</button><button type="button" class="btn peq perigo" data-ftira="${n}" aria-label="Remover foto">×</button></div></div>`).join('')
           || `<div class="foto-previa" style="background:${esc(loja.cor1)}">${icone(item ? item.icone : 'prato')}</div>`;
         $('#trocarFoto', j).disabled = st.fotos.length >= 10;
+        $('#blocoVideo', j).innerHTML = st.video ? `<div class="video-ed"><video src="${esc(st.video)}" muted loop playsinline autoplay></video><button type="button" class="btn peq perigo" id="tirarVideo">Tirar o vídeo</button></div>`
+          : `<p style="margin:0 0 14px"><button type="button" class="btn peq" id="enviarVideo">${icone('mais')} Enviar vídeo</button> <span class="sub" id="videoProg" style="font-size:13px"></span></p>`;
         $('#blocoTamanhos', j).hidden = !!st.grade;
         const G = st.grade;
         $('#blocoGrade', j).innerHTML = !G ? '' : `<div class="linha" style="margin-top:8px"><label class="campo" style="flex:1">Cores (separe por vírgula)<input id="gCores" value="${esc(G.cores.join(', '))}" placeholder="Preto, Branco, Azul"></label>
@@ -373,6 +405,22 @@
         desenharPartes();
       });
       $('#addTam', j).onclick = () => { st.tamanhos.push({ nome: '', preco: 0 }); desenharPartes(); $$('[data-tnome]', j).pop().focus(); };
+      // Vídeo: vai direto como arquivo (sem converter); o servidor confere o tipo e o tamanho.
+      j.addEventListener('click', KC.tentar(async e => {
+        if (e.target.closest('#tirarVideo')) { st.video = ''; desenharPartes(); return; }
+        if (!e.target.closest('#enviarVideo')) return;
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'video/mp4,video/quicktime,video/webm,video/*';
+        inp.onchange = KC.tentar(async () => {
+          const f = inp.files[0]; if (!f) return;
+          if (f.size > 25 * 1024 * 1024) { KC.mostrarErro(new KC.ErroApi('O vídeo passou de 25 MB. Corte para até 30 segundos ou grave em qualidade menor.', 413, 'uso')); return; }
+          const pg = $('#videoProg', j); if (pg) pg.textContent = 'Enviando o vídeo…';
+          const r = await fetch('/api/painel/videos' + q, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': f.type && f.type.startsWith('video/') ? f.type : 'video/mp4' }, body: f });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { if (pg) pg.textContent = ''; throw new KC.ErroApi(d.erro || 'Não foi possível enviar o vídeo.', r.status, d.tipo || 'uso'); }
+          st.video = d.url; desenharPartes(); KC.aviso('Vídeo enviado. Salve o item para aparecer na vitrine.');
+        });
+        inp.click();
+      }));
       $('#trocarFoto', j).onclick = KC.tentar(async () => {
         const novas = await KC.enviarFotos(q, 10 - st.fotos.length);
         st.fotos = [...st.fotos, ...novas].slice(0, 10); desenharPartes();
@@ -392,8 +440,10 @@
           if (gc) st.grade.cores = separar(gc.value);
           if (gt) st.grade.tamanhos = separar(gt.value);
         }
-        const corpo = { nome: $('#nome', j).value, desc: $('#desc', j).value, codigo: $('#codigo', j).value, categoria: $('#cat', j).value, fotos: st.fotos,
-          tamanhos: st.grade ? [] : st.tamanhos, grupos: st.grupos, grade: st.grade, preco: precoCampo ? KC.reais(precoCampo.value || '') : undefined };
+        const corpo = { nome: $('#nome', j).value, desc: $('#desc', j).value, codigo: $('#codigo', j).value, categoria: $('#cat', j).value, fotos: st.fotos, video: st.video,
+          tamanhos: st.grade ? [] : st.tamanhos, grupos: st.grupos, grade: st.grade, preco: precoCampo ? KC.reais(precoCampo.value || '') : undefined,
+          precoDe: $('#precoDe', j).value.trim() ? KC.reais($('#precoDe', j).value) || -1 : 0, serve: parseInt($('#serve', j).value, 10) || 0,
+          selos: $$('[data-selo]', j).filter(x => x.checked).map(x => x.dataset.selo) };
         if (precoCampo && !(corpo.preco > 0) && (st.grade || !st.tamanhos.length)) { KC.mostrarErro(new KC.ErroApi('Informe o preço do item (ex.: 12,90) ou cadastre tamanhos com preço.', 400, 'uso')); return; }
         let cat = catId, id = item && item.id;
         if (novo) {
@@ -516,13 +566,15 @@
       <div id="opcoes"></div><button class="btn peq" id="addOp">${icone('mais')} Adicionar opção</button>
       <div class="linha" style="margin-top:16px"><span class="espaco"></span><button class="btn" data-fechar>Cancelar</button><button class="btn prim" id="gsalvar">${icone('check')} Salvar grupo</button></div>`, (j, fechar) => {
       const desenharOps = () => {
-        $('#opcoes', j).innerHTML = st.opcoes.map((o, n) => `<div class="tam-linha"><input class="busca" data-onome="${n}" maxlength="50" placeholder="Ex.: Calabresa" value="${esc(o.nome)}">
-          <input class="busca" data-opreco="${n}" inputmode="decimal" placeholder="0,00" value="${(o.preco / 100).toFixed(2).replace('.', ',')}"><button class="btn peq perigo" data-otira="${n}" aria-label="Remover opção">×</button></div>`).join('');
+        $('#opcoes', j).innerHTML = st.opcoes.map((o, n) => `<div class="op-ed"><div class="tam-linha"><input class="busca" data-onome="${n}" maxlength="50" placeholder="Ex.: Calabresa" value="${esc(o.nome)}">
+          <input class="busca" data-opreco="${n}" inputmode="decimal" placeholder="0,00" value="${(o.preco / 100).toFixed(2).replace('.', ',')}"><button class="btn peq perigo" data-otira="${n}" aria-label="Remover opção">×</button></div>
+          <input class="busca op-desc-ed" data-odesc="${n}" maxlength="120" placeholder="Ingredientes ou detalhe (opcional): molho, mussarela, calabresa…" value="${esc(o.desc || '')}"></div>`).join('');
       };
       j.addEventListener('input', e => {
         const t = e.target;
         if (t.dataset.onome) st.opcoes[+t.dataset.onome].nome = t.value;
         if (t.dataset.opreco) st.opcoes[+t.dataset.opreco].preco = KC.reais(t.value || '0') || 0;
+        if (t.dataset.odesc) st.opcoes[+t.dataset.odesc].desc = t.value;
       });
       j.addEventListener('click', e => { const b = e.target.closest('[data-otira]'); if (b) { st.opcoes.splice(+b.dataset.otira, 1); desenharOps(); } });
       $('#addOp', j).onclick = () => { st.opcoes.push({ nome: '', preco: 0 }); desenharOps(); $$('[data-onome]', j).pop().focus(); };
@@ -560,6 +612,21 @@
     $$('[data-campo]').forEach(c => c.onchange = KC.tentar(async () => {
       await salvarItem(c.dataset.ref, { [c.dataset.campo]: c.dataset.inverso ? !c.checked : c.checked }); desenhar();
     }));
+    $$('[data-pausaitem]').forEach(b => b.onclick = () => {
+      const [c, i] = b.dataset.pausaitem.split('|'), it = loja.categorias.find(x => x.id === c).itens.find(x => x.id === i);
+      const loc = iso => { if (!iso) return ''; const d = new Date(iso), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+      KC.janela(`<div class="corpo"><h2>Pausa programada</h2><p class="sub">${esc(it.nome)} fica indisponível na vitrine só nesse período e <b>volta sozinho</b> no fim. Deixe o começo vazio para pausar já.</p>
+        <label class="campo-l">Começa<input type="datetime-local" id="pzDe" value="${loc(it.pausaDe)}"></label>
+        <label class="campo-l">Volta em<input type="datetime-local" id="pzAte" value="${loc(it.pausaAte)}"></label>
+        <div class="linha" style="margin-top:12px"><button class="btn prim" id="pzSalvar">Programar</button>${it.pausaAte ? '<button class="btn perigo" id="pzTirar">Tirar a pausa</button>' : ''}<button class="btn" id="pzFechar">Fechar</button></div></div>`, (j, fechar) => {
+        $('#pzFechar', j).onclick = fechar;
+        $('#pzSalvar', j).onclick = KC.tentar(async () => {
+          if (!$('#pzAte', j).value) { KC.aviso('Diga quando o item volta.'); return; }
+          await salvarItem(b.dataset.pausaitem, { pausaDe: $('#pzDe', j).value ? new Date($('#pzDe', j).value).toISOString() : null, pausaAte: new Date($('#pzAte', j).value).toISOString() }); fechar(); KC.aviso('Pausa programada.'); desenhar();
+        });
+        const t = $('#pzTirar', j); if (t) t.onclick = KC.tentar(async () => { await salvarItem(b.dataset.pausaitem, { pausaAte: null }); fechar(); KC.aviso('Pausa removida.'); desenhar(); });
+      });
+    });
     $$('[data-link]').forEach(b => b.onclick = () => KC.copiar(location.origin + linkLoja() + '?item=' + encodeURIComponent(b.dataset.link), 'Link do produto copiado. Cole no WhatsApp ou no Instagram.'));
     $$('[data-editar]').forEach(b => b.onclick = () => {
       const [c, i] = b.dataset.editar.split('|');
@@ -598,12 +665,10 @@
       $('#sim', j).onclick = KC.tentar(async () => { loja = await KC.api('POST', '/api/painel/reajuste/desfazer' + q, {}); fechar(); KC.aviso('Reajuste desfeito: os preços voltaram.'); desenhar(); });
     });
     $$('[data-dupcat]').forEach(b => b.onclick = KC.tentar(async () => {
-      if (loja.usoPlano?.metricas?.produtos?.nivel === 'limite') { janelaUpgrade(); return; }
       const nova = await KC.api('POST', `/api/painel/categorias/${encodeURIComponent(b.dataset.dupcat)}/duplicar${q}`, {});
       await recarregarLoja(); KC.aviso(`Categoria duplicada como "${nova.nome}". Toque em Renomear para dar o nome certo.`);
     }));
     $$('[data-dupitem]').forEach(b => b.onclick = KC.tentar(async () => {
-      if (loja.usoPlano?.metricas?.produtos?.nivel === 'limite') { janelaUpgrade(); return; }
       const [c, i] = b.dataset.dupitem.split('|');
       const r = await KC.api('POST', `/api/painel/itens/${encodeURIComponent(c)}/${encodeURIComponent(i)}/duplicar${q}`, {});
       await recarregarLoja();
@@ -618,7 +683,6 @@
       });
     });
     $('#novoItem').onclick = () => {
-      if (loja.usoPlano?.metricas?.produtos?.nivel === 'limite') { janelaUpgrade(); return; }
       if (!loja.categorias.length) { KC.mostrarErro(new KC.ErroApi('Crie uma categoria antes de cadastrar itens.', 400, 'uso')); return; }
       editarItem(loja.categorias[0].id, null);
     };
@@ -639,6 +703,9 @@
           <div class="linha"><label class="campo" style="flex:1">Tempo de entrega (min)<input id="cfgTempoEnt" inputmode="numeric" value="${c.tempoEntrega}"></label>
             <label class="campo" style="flex:1">Tempo de retirada (min)<input id="cfgTempoRet" inputmode="numeric" value="${c.tempoRetirada}"></label></div>
           <p class="sub" style="font-size:13px;margin:4px 0 12px">Com esse tempo o sistema mostra a previsão para o cliente e marca no painel o pedido atrasado.</p>
+          <div class="linha"><label class="campo" style="flex:1">Último pedido de entrega (min antes de fechar)<input id="cfgUltEnt" inputmode="numeric" value="${(c.ultimoPedido || {}).entrega || 0}"></label>
+            <label class="campo" style="flex:1">Último pedido de retirada (min antes de fechar)<input id="cfgUltRet" inputmode="numeric" value="${(c.ultimoPedido || {}).retirada || 0}"></label></div>
+          <p class="sub" style="font-size:13px;margin:4px 0 12px">Ex.: a loja fecha à meia-noite, entrega 20 e retirada 10 → a vitrine mostra "entrega até 23:40, retirada até 23:50" e não aceita depois disso. Vale com o horário automático. 0 = até fechar.</p>
           <h4 style="margin:0 0 6px">Formas de pagamento aceitas</h4>
           <div class="linha" style="gap:6px 14px">${loja.formas.map(f => `<label class="chave"><input type="checkbox" data-forma="${esc(f)}" ${c.pagamentos.includes(f) ? 'checked' : ''}>${esc(f)}</label>`).join('')}</div>
         </div>
@@ -681,10 +748,30 @@
           <div class="linha" style="margin-top:6px"><label class="campo" style="flex:1">Antecedência mínima (min)<input id="cfgAntecedencia" inputmode="numeric" value="${c.antecedencia}"></label>
             <label class="campo" style="flex:1">Agendar até quantos dias<input id="cfgDiasAgenda" inputmode="numeric" value="${c.diasAgenda}"></label></div><br>
           <label class="chave chave-grande"><input type="checkbox" id="cfgFid" ${c.fidelidade.ativo ? 'checked' : ''}>Programa de fidelidade</label>
-          <div class="linha" style="margin-top:6px"><label class="campo" style="flex:1">A cada quantos pedidos concluídos<input id="cfgFidPedidos" inputmode="numeric" value="${c.fidelidade.pedidos}"></label>
-            <label class="campo" style="flex:1">Desconto no pedido seguinte (%)<input id="cfgFidPct" inputmode="numeric" value="${c.fidelidade.pct}"></label></div>
-          <p class="sub" style="font-size:13px;margin:6px 0 10px">O cliente vê na sacola quantos selos tem; o desconto entra sozinho no pedido do prêmio.</p>
+          <label class="campo" style="margin-top:6px">Como o cliente junta<select id="cfgFidModo"><option value="pedidos">Por pedidos (cartão de selos)</option><option value="pontos" ${c.fidelidade.modo === 'pontos' ? 'selected' : ''}>Por pontos (conforme o valor gasto)</option></select></label>
+          <div class="linha fid-pedidos" style="margin-top:6px" ${c.fidelidade.modo === 'pontos' ? 'hidden' : ''}><label class="campo" style="flex:1">A cada quantos pedidos concluídos<input id="cfgFidPedidos" inputmode="numeric" value="${c.fidelidade.pedidos}"></label></div>
+          <div class="linha fid-pontos" style="margin-top:6px" ${c.fidelidade.modo === 'pontos' ? '' : 'hidden'}><label class="campo" style="flex:1">1 ponto a cada (R$ em produtos)<input id="cfgFidCada" inputmode="decimal" value="${((c.fidelidade.cada || 1000) / 100).toFixed(2).replace('.', ',')}"></label>
+            <label class="campo" style="flex:1">Pontos para ganhar o prêmio<input id="cfgFidMeta" inputmode="numeric" value="${c.fidelidade.meta || 100}"></label></div>
+          <label class="campo" style="margin-top:6px">Desconto do prêmio (%)<input id="cfgFidPct" inputmode="numeric" value="${c.fidelidade.pct}"></label>
+          <label class="chave chave-grande" style="margin-top:12px"><input type="checkbox" id="cfgCash" ${c.cashback.ativo ? 'checked' : ''}>Cashback (o cliente ganha saldo para o próximo pedido)</label>
+          <div class="linha" style="margin-top:6px"><label class="campo" style="flex:1">Devolve (% do pedido)<input id="cfgCashPct" inputmode="numeric" value="${c.cashback.pct}"></label><label class="campo" style="flex:1">Pode usar até (% dos produtos)<input id="cfgCashMax" inputmode="numeric" value="${c.cashback.maxUso}"></label></div>
+          <p class="sub" style="font-size:13px;margin:4px 0 10px">O saldo entra quando o pedido é concluído (sem contar a taxa de entrega) e o cliente usa na sacola, pelo WhatsApp. Pedido cancelado devolve o saldo.</p>
+          <p class="sub" style="font-size:13px;margin:6px 0 10px">Sem cadastro: conta pelo WhatsApp do cliente. Ele vê no topo da vitrine, no perfil e na sacola quanto já juntou e quanto falta; o desconto entra sozinho no pedido do prêmio.</p>
+          <label class="campo">Instagram da loja (aparece na tela da mesa)<input id="cfgInsta" maxlength="40" placeholder="@minhaloja" value="${esc(c.instagram ? '@' + c.instagram : '')}"></label><br>
           <label class="campo">Link para avaliar a loja no Google (aparece para quem deu 4 ou 5 estrelas)<input id="cfgGoogle" maxlength="300" placeholder="https://g.page/r/..." value="${esc(c.linkGoogle)}"></label>
+          <h4 style="margin:16px 0 6px">Vitrine</h4>
+          <div class="modelos-vis">${[['lista', 'Lista', 'Foto ao lado do nome, bom para cardápio com descrição'], ['grade', 'Grade de fotos', 'Fotos grandes em 2 colunas, coração e nota'], ['mercado', 'Mercado', 'Busca, categorias em bolinhas e 3 produtos por linha (distribuidora, conveniência)'], ['classico', 'Clássico', 'Só texto, sem foto: nome, ingredientes e preço (pizzaria, esfiharia, lanchonete)']].map(([v, n, d]) => `<label class="modelo-vis ${((c.vitrine || {}).layout || 'lista') === v ? 'sel' : ''}"><input type="radio" name="cfgLayout" value="${v}" ${((c.vitrine || {}).layout || 'lista') === v ? 'checked' : ''} style="position:absolute;opacity:0">
+            <span class="mv-tela" style="--mv-f:#f3f3f6;--mv-t:#fff;--mv-c:#e2e3ea;--mv-s:#cfd0da;--mv-a:${esc(loja.cor1)}"><span class="mv-top"><i></i><i></i></span><span class="mv-corpo" style="grid-template-columns:${v === 'lista' || v === 'classico' ? '1fr' : v === 'grade' ? '1fr 1fr' : '1fr 1fr 1fr'}"${v === 'classico' ? ' data-cl' : ''}><i></i><i></i><i></i>${v === 'lista' || v === 'classico' ? '' : '<i></i><i></i><i></i>'}</span></span><b>${n}</b><small>${d}</small></label>`).join('')}</div>
+          <label class="chave chave-grande"><input type="checkbox" id="cfgBanner" ${((c.vitrine || {}).banner || {}).ativo ? 'checked' : ''}>Faixa de promoção no topo da vitrine</label>
+          <div class="linha" style="margin-top:6px"><label class="campo" style="flex:1">Título<input id="cfgBanTit" maxlength="40" placeholder="Desconto de 20%" value="${esc(((c.vitrine || {}).banner || {}).titulo || '')}"></label>
+            <label class="campo" style="flex:1.4">Texto menor<input id="cfgBanSub" maxlength="70" placeholder="Só hoje na pizza calabresa" value="${esc(((c.vitrine || {}).banner || {}).subtitulo || '')}"></label></div>
+          <label class="campo">Ao tocar, abre<select id="cfgBanAlvo"><option value="">O cardápio</option>${loja.categorias.map(ct => `<option value="cat:${esc(ct.id)}" ${((c.vitrine || {}).banner || {}).alvo === 'cat:' + ct.id ? 'selected' : ''}>Categoria: ${esc(ct.nome)}</option>${ct.itens.map(it => `<option value="item:${esc(it.id)}" ${((c.vitrine || {}).banner || {}).alvo === 'item:' + it.id ? 'selected' : ''}>&nbsp;&nbsp;Produto: ${esc(it.nome)}</option>`).join('')}`).join('')}</select></label>
+          <label class="campo" style="margin-top:10px">Faixa de aviso fina no topo (opcional)<input id="cfgAviso" maxlength="90" placeholder="Ex.: Entrega grátis hoje · Pix na entrega ou retirada" value="${esc((c.vitrine || {}).aviso || '')}"></label>
+          <label class="chave" style="margin-top:8px"><input type="checkbox" id="cfgMaisPed" ${(c.vitrine || {}).maisPedidos !== false ? 'checked' : ''}>Mostrar “🔥 Mais pedidos” (montado sozinho pelas vendas dos últimos 30 dias)</label>
+          <label class="chave"><input type="checkbox" id="cfgAvalPub" ${(c.vitrine || {}).avaliacoes !== false ? 'checked' : ''}>Mostrar a nota da loja e as avaliações dos clientes na vitrine</label>
+          <label class="chave"><input type="checkbox" id="cfgZapFlut" ${(c.vitrine || {}).zap !== false ? 'checked' : ''}>Botão “Dúvidas?” do WhatsApp sempre à vista</label>
+          <label class="chave"><input type="checkbox" id="cfgRobo" ${(c.vitrine || {}).robo !== false ? 'checked' : ''}>K'zinho na vitrine: o robô que dá dicas e ajuda o cliente a achar produtos e fazer o pedido</label>
+          <p class="sub" style="font-size:13px;margin:6px 0 0">Link com cupom: mande <b>…/loja/${esc(loja.slug)}?cupom=CODIGO</b> e o desconto já entra sozinho para o cliente.</p>
         </div>
       </div>
       <p style="margin:14px 0 0"><button class="btn prim" id="salvarCfg">${icone('check')} Salvar pedidos, pagamento e horário</button></p></div>`;
@@ -710,15 +797,18 @@
         <p style="margin:8px 0 0"><button class="btn peq" id="enviarCapa">${l.capa ? 'Trocar capa' : 'Enviar capa (foto deitada)'}</button> ${l.capa ? '<button class="btn peq perigo" id="tirarCapa">Remover</button>' : ''}</p></div>
       <div class="cartao"><h3 style="margin-top:0">QR Code para mesa e balcão</h3>
         <p class="sub">Imprima e cole na mesa, no balcão, na vitrine e na sacola de entrega. O cliente aponta a câmera e cai direto na sua loja.</p>
-        <a class="btn prim" href="/qr?loja=${esc(l.slug)}" target="_blank" rel="noopener">Imprimir QR Code</a>
+        <a class="btn prim" href="qr.html?loja=${esc(l.slug)}" target="_blank" rel="noopener">Imprimir QR Code</a>
         <button class="btn" id="copiarLinkLoja">${icone('link')} Copiar link da loja</button></div>
     </div>
     ${cartaoMesas(l)}
+    ${cartaoTotem(l)}
     <div class="cartao" style="margin:16px 0"><h3 style="margin-top:0">Áreas de entrega</h3>
       ${l.areas.map((a, n) => `<div class="item-linha" style="grid-template-columns:1fr 120px 110px auto"><b>${esc(a.bairro)}</b>
         <input aria-label="Taxa ${esc(a.bairro)}" data-taxa="${n}" value="${(a.taxa / 100).toFixed(2).replace('.', ',')}">
         <span class="sub" style="margin:0">${esc(a.tempo)}</span><button class="btn peq perigo" data-tirar="${n}">Remover</button></div>`).join('') || '<p class="sub">Nenhuma área: a loja só aceita retirada.</p>'}
       <div class="linha" style="margin-top:8px"><input class="busca" id="novoBairro" maxlength="50" placeholder="Novo bairro"><input class="busca" style="max-width:130px;flex:none" id="novaTaxa" placeholder="Taxa (R$)"><input class="busca" style="max-width:130px;flex:none" id="novoTempo" placeholder="30–45 min"><button class="btn" id="addBairro">${icone('mais')} Adicionar</button></div></div>
+    ${cartaoRaio(l)}
+    ${cartaoFeriados(l)}
     <div class="cartao" style="margin-bottom:16px"><h3 style="margin-top:0">${icone('zap')} WhatsApp e motoboys</h3>
       <p class="sub">${l.whatsappApi ? '<b style="color:var(--ok)">Avisos automáticos ligados</b> (API oficial do WhatsApp Business): o cliente recebe cada mudança de status e o motoboy recebe a entrega com endereço, mapa e contato do cliente.'
         : '<b style="color:var(--aviso)">Avisos no modo manual</b>: em cada pedido aparece o botão do WhatsApp com a mensagem pronta para o cliente e para o motoboy. Para ligar o envio automático, fale com a K\'INFOR.'}</p>
@@ -744,6 +834,7 @@
       <p class="sub">Cada mesa (ou comanda) tem o seu QR Code. O cliente aponta a câmera, escolhe e pede sem garçom: o pedido entra direto na conta da mesa ou da comanda e vai para a produção. Ele não vê nada do sistema nem da rede da loja; o QR só serve para pedir naquela mesa ou comanda. Se um QR vazar, gere outro e o antigo para de valer.</p>
       <div class="linha" style="flex-wrap:wrap;gap:14px">
         <label class="opcao-l"><input type="checkbox" id="aaAtivo" ${a.ativo ? 'checked' : ''}> Ligar o pedido pela mesa e pela comanda</label>
+        <label class="opcao-l"><input type="checkbox" id="aaChamar" ${a.chamar !== false ? 'checked' : ''}> 🔔 Chamar garçom e pedir a conta pelo celular (toca aqui em Pedidos)</label>
         <label class="opcao-l"><input type="checkbox" id="aaAceite" ${a.aceiteAuto ? 'checked' : ''}> Pedido já vai para a produção (sem aceitar um por um)</label>
         <label class="opcao-l"><input type="checkbox" id="aaMesa" ${a.entregaNaMesa ? 'checked' : ''}> Levamos o pedido até o cliente (desmarcado: cliente retira no balcão)</label>
         <label class="opcao-l"><input type="checkbox" id="aaZap" ${a.zapObrigatorio ? 'checked' : ''}> Pedir o WhatsApp do cliente (para os avisos)</label>
@@ -754,7 +845,7 @@
         <p class="sub" style="font-size:13px;margin:0 0 8px">${t === 'mesa' ? 'Placa com o QR fixa na mesa: quem senta ali pede pela mesa.' : 'Cartão com o QR que o cliente leva com ele (bar, balada, praça de alimentação, self-service): o pedido vai para a comanda dele.'}</p>
         <div class="linha" style="flex-wrap:wrap;gap:8px"><input class="busca" data-msde="${t}" inputmode="numeric" placeholder="De (ex.: 1)" style="max-width:110px;flex:none"><input class="busca" data-msate="${t}" inputmode="numeric" placeholder="Até (ex.: ${t === 'mesa' ? 20 : 100})" style="max-width:110px;flex:none">
           <button class="btn" data-mscriar="${t}">Criar ${t === 'mesa' ? 'mesas' : 'comandas'}</button>
-          <a class="btn" target="_blank" rel="noopener" href="/qr?loja=${esc(l.slug)}&mesas=${t}${lojaParam ? '&painel=' + encodeURIComponent(lojaParam) : ''}">${icone('impressora')} Imprimir QR das ${t === 'mesa' ? 'mesas' : 'comandas'}</a></div>
+          <a class="btn" target="_blank" rel="noopener" href="qr.html?loja=${esc(l.slug)}&mesas=${t}${lojaParam ? '&painel=' + encodeURIComponent(lojaParam) : ''}">${icone('impressora')} Imprimir QR das ${t === 'mesa' ? 'mesas' : 'comandas'}</a></div>
         <div data-mslista="${t}" class="sub" style="margin-top:10px">Carregando…</div></div>`).join('')}
       </div>`;
   }
@@ -762,14 +853,14 @@
     if (!$('#cartaoMesas') || !mesas) return;
     ['mesa', 'comanda'].forEach(t => { const el = $(`[data-mslista="${t}"]`), lista = mesas.filter(m => m.tipo === t);
     el.innerHTML = lista.length ? `<div class="chips-mesa">${lista.map(m => `<span class="chip-mesa ${m.ativa ? '' : 'off'}"><b>${m.tipo === 'comanda' ? 'Comanda' : 'Mesa'} ${esc(m.numero)}</b>
-      <a href="/qr?loja=${esc(loja.slug)}&mesas=${m.id}${lojaParam ? '&painel=' + encodeURIComponent(lojaParam) : ''}" target="_blank" rel="noopener" title="Imprimir o QR desta ${m.tipo}">QR</a>
+      <a href="qr.html?loja=${esc(loja.slug)}&mesas=${m.id}${lojaParam ? '&painel=' + encodeURIComponent(lojaParam) : ''}" target="_blank" rel="noopener" title="Imprimir o QR desta ${m.tipo}">QR</a>
       <button type="button" data-msqr="${m.id}" title="Gerar outro QR (o antigo para de valer)">↻</button><button type="button" data-msativa="${m.id}" title="${m.ativa ? 'Desligar' : 'Ligar'} esta ${m.tipo}">${m.ativa ? '⏸' : '▶'}</button><button type="button" data-msdel="${m.id}" title="Excluir">✕</button></span>`).join('')}</div>`
       : `Nenhuma ${t} ainda. Informe de qual a qual número e clique em “Criar ${t === 'mesa' ? 'mesas' : 'comandas'}”.`; });
   }
   function ligarMesas() {
     if (!$('#cartaoMesas')) return;
     (mesas ? Promise.resolve(mesas) : KC.api('GET', '/api/painel/mesas' + q)).then(l => { mesas = l; desenharMesas(); }).catch(KC.mostrarErro);
-    $('#aaSalvar').onclick = KC.tentar(() => salvarLoja({ config: { autoatendimento: { ativo: $('#aaAtivo').checked, aceiteAuto: $('#aaAceite').checked, entregaNaMesa: $('#aaMesa').checked, zapObrigatorio: $('#aaZap').checked, taxaServico: $('#aaTaxa').checked, taxaPct: parseInt($('#aaPct').value || '0', 10) } } }, 'Autoatendimento na mesa salvo.'));
+    $('#aaSalvar').onclick = KC.tentar(() => salvarLoja({ config: { autoatendimento: { ativo: $('#aaAtivo').checked, chamar: $('#aaChamar').checked, aceiteAuto: $('#aaAceite').checked, entregaNaMesa: $('#aaMesa').checked, zapObrigatorio: $('#aaZap').checked, taxaServico: $('#aaTaxa').checked, taxaPct: parseInt($('#aaPct').value || '0', 10) } } }, 'Autoatendimento na mesa salvo.'));
     $$('[data-mscriar]').forEach(b => b.onclick = KC.tentar(async () => { const t = b.dataset.mscriar, de = $(`[data-msde="${t}"]`).value, ate = $(`[data-msate="${t}"]`).value;
       const r = await KC.api('POST', '/api/painel/mesas' + q, { tipo: t, de: parseInt(de, 10), ate: parseInt(ate || de, 10) }); mesas = r.mesas; desenharMesas();
       KC.aviso(r.criadas ? `${r.criadas} ${t === 'mesa' ? 'mesa(s)' : 'comanda(s)'} criada(s), cada uma com o seu QR.` : 'Esses números já existiam.'); }));
@@ -778,6 +869,85 @@
       if (b.dataset.msativa) mesas = await KC.api('PATCH', `/api/painel/mesas/${m.id}` + q, { ativa: !m.ativa });
       if (b.dataset.msdel && confirm(`Excluir ${m.tipo} ${m.numero}? O QR dela para de funcionar.`)) mesas = await KC.api('DELETE', `/api/painel/mesas/${m.id}` + q);
       desenharMesas(); });
+  }
+  // ---------- Totem de autoatendimento no balcão ----------
+  function cartaoTotem(l) {
+    const t = { ativo: false, token: '', pin: '', descanso: 60, consumo: true, sugestao: true, pix: true, caixa: true, imprimir: false, aceiteAuto: false, mensagem: '', ...((l.config || {}).totem || {}) };
+    const temPix = !!((l.config || {}).pix || {}).chave, link = t.token ? location.origin + '/totem/' + t.token : '';
+    return `<div class="cartao" style="margin:16px 0" id="cartaoTotem"><h3 style="margin-top:0">🖥️ Totem de autoatendimento</h3>
+      <p class="sub">Um tablet ou totem com navegador no balcão: o cliente vê o cardápio com fotos, monta o pedido, informa o nome, paga no Pix pela tela ou escolhe pagar no caixa e recebe a senha. O pedido chega aqui em Pedidos como <b>Totem</b>. Sem nada para instalar: abra o link do totem no aparelho em tela cheia.</p>
+      <div class="linha" style="flex-wrap:wrap;gap:14px">
+        <label class="opcao-l"><input type="checkbox" id="ttAtivo" ${t.ativo ? 'checked' : ''}> Ligar o totem</label>
+        <label class="opcao-l"><input type="checkbox" id="ttConsumo" ${t.consumo ? 'checked' : ''}> Perguntar “comer aqui ou levar”</label>
+        <label class="opcao-l"><input type="checkbox" id="ttSugestao" ${t.sugestao ? 'checked' : ''}> Sugerir acompanhamento antes de fechar (bebida, sobremesa…)</label>
+        <label class="opcao-l"><input type="checkbox" id="ttPix" ${t.pix ? 'checked' : ''}> Pagar no Pix pela tela (QR Code com o valor)${temPix ? '' : ' <small style="color:#b45309">· cadastre a chave Pix em Minha loja</small>'}</label>
+        <label class="opcao-l"><input type="checkbox" id="ttCaixa" ${t.caixa ? 'checked' : ''}> Pagar no caixa (cartão ou dinheiro)</label>
+        <label class="opcao-l"><input type="checkbox" id="ttImprimir" ${t.imprimir ? 'checked' : ''}> Imprimir a senha no totem</label>
+        <label class="opcao-l"><input type="checkbox" id="ttAceite" ${t.aceiteAuto ? 'checked' : ''}> Pedido já vai para a produção (sem aceitar um por um)</label></div>
+      <div class="linha" style="flex-wrap:wrap;gap:10px;margin-top:10px">
+        <label class="campo" style="flex:0 0 170px">Voltar ao início após (seg.)<input id="ttDescanso" inputmode="numeric" maxlength="3" value="${t.descanso}"></label>
+        <label class="campo" style="flex:0 0 170px">PIN para sair (4 a 8 números)<input id="ttPin" inputmode="numeric" maxlength="8" value="${esc(t.pin)}" autocomplete="off"></label>
+        <label class="campo" style="flex:1 1 240px">Frase da tela inicial<input id="ttMsg" maxlength="80" value="${esc(t.mensagem)}" placeholder="Ex.: Peça aqui e pague sem fila"></label>
+        <button class="btn prim" id="ttSalvar">${icone('check')} Salvar</button></div>
+      ${link && t.ativo ? `<div class="linha" style="flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center"><code class="link-totem" style="word-break:break-all;background:#00000033;border:1px solid #ffffff22;color:inherit;padding:6px 10px;border-radius:8px">${esc(link)}</code>
+        <button class="btn" id="ttCopiar">Copiar link</button><a class="btn" target="_blank" rel="noopener" href="${esc(link)}">Abrir o totem</a><button class="btn" id="ttNovo" title="O link antigo para de funcionar">↻ Gerar outro link</button></div>
+        <p class="sub" style="font-size:13px;margin-top:8px">No totem: abra o link no Chrome e deixe em tela cheia (no Windows, atalho do Chrome com <code>--kiosk --kiosk-printing</code> para imprimir a senha direto). Para sair, toque 5 vezes no canto de baixo à esquerda da tela e digite o PIN.</p>` : ''}
+      </div>`;
+  }
+  function ligarTotem() {
+    if (!$('#ttSalvar')) return;
+    const dados = extra => ({ config: { totem: { ativo: $('#ttAtivo').checked, consumo: $('#ttConsumo').checked, sugestao: $('#ttSugestao').checked, pix: $('#ttPix').checked, caixa: $('#ttCaixa').checked,
+      imprimir: $('#ttImprimir').checked, aceiteAuto: $('#ttAceite').checked, descanso: parseInt($('#ttDescanso').value, 10) || 60, pin: $('#ttPin').value.trim(), mensagem: $('#ttMsg').value.trim(), ...extra } } });
+    $('#ttSalvar').onclick = KC.tentar(() => salvarLoja(dados(), $('#ttAtivo').checked ? 'Totem salvo. Abra o link do totem no aparelho do balcão.' : 'Totem salvo.'));
+    if ($('#ttCopiar')) $('#ttCopiar').onclick = () => KC.copiar($('.link-totem').textContent, 'Link do totem copiado.');
+    if ($('#ttNovo')) $('#ttNovo').onclick = KC.tentar(async () => { if (confirm('Gerar outro link para o totem? O link de hoje para de funcionar: abra o novo no aparelho.')) await salvarLoja(dados({ novoLink: true }), 'Link novo do totem gerado.'); });
+  }
+  const salvarCfg = (cfg, msg) => salvarLoja({ config: cfg }, msg);
+  // ---- Entrega por raio (km) ----
+  function cartaoRaio(l) {
+    const e = l.config.entregaRaio || { ativo: false, faixas: [], maxKm: 10 }, v = n => (n === null || n === undefined ? '' : String(n));
+    return `<div class="cartao" style="margin:16px 0"><h3 style="margin-top:0">📍 Entrega por raio (km)</h3>
+      <p class="sub">Em vez de bairros, o cliente toca em "Usar minha localização" e a taxa sai da faixa de distância em linha reta até a loja. Funciona junto com os bairros: se o cliente escolher um bairro da lista, vale o bairro.</p>
+      <label class="chave"><input type="checkbox" id="raioAtivo" ${e.ativo ? 'checked' : ''}> Ligar entrega por raio</label>
+      <div class="linha" style="margin-top:8px"><input class="busca" style="max-width:150px" id="raioLat" placeholder="Latitude" value="${v(e.lat)}"><input class="busca" style="max-width:150px" id="raioLng" placeholder="Longitude" value="${v(e.lng)}">
+        <button class="btn" id="raioAqui" type="button">Usar a localização desta tela</button></div>
+      <p class="sub" style="margin:4px 0 8px">Abra o painel no computador ou no celular que está na loja e toque no botão, ou copie a latitude e a longitude do Google Maps (clique com o botão direito no ponto da loja).</p>
+      <div class="linha"><label class="campo-l" style="max-width:150px">Entrega até (km)<input id="raioMax" inputmode="decimal" value="${v(e.maxKm).replace('.', ',')}"></label>
+        <label class="campo-l" style="max-width:200px">Tempo mostrado<input id="raioTempo" maxlength="30" value="${esc(e.tempo || '')}"></label></div>
+      <h4 style="margin:10px 0 4px">Faixas</h4>
+      ${(e.faixas || []).map((f, n) => `<div class="item-linha" style="grid-template-columns:1fr 130px auto"><span>Até <b>${String(f.ate).replace('.', ',')} km</b></span><input aria-label="Taxa até ${f.ate} km" data-raiotaxa="${n}" value="${(f.taxa / 100).toFixed(2).replace('.', ',')}"><button class="btn peq perigo" data-raiotirar="${n}" type="button">Remover</button></div>`).join('') || '<p class="sub">Nenhuma faixa.</p>'}
+      <div class="linha" style="margin-top:8px"><input class="busca" style="max-width:130px" id="faixaAte" placeholder="Até (km)"><input class="busca" style="max-width:130px" id="faixaTaxa" placeholder="Taxa (R$)"><button class="btn" id="faixaAdd" type="button">Adicionar faixa</button></div>
+      <div class="linha" style="margin-top:12px"><button class="btn prim" id="raioSalvar" type="button">Salvar entrega por raio</button></div></div>`;
+  }
+  function ligarRaio() {
+    const lerFaixas = () => (loja.config.entregaRaio.faixas || []).map(f => ({ ...f }));
+    const montar = faixas => ({ ativo: $('#raioAtivo').checked, lat: $('#raioLat').value.replace(',', '.'), lng: $('#raioLng').value.replace(',', '.'), maxKm: +($('#raioMax').value || '0').replace(',', '.'), tempo: $('#raioTempo').value, faixas });
+    $('#raioAqui').onclick = () => { if (!navigator.geolocation) { KC.aviso('Este aparelho não informa a localização. Digite a latitude e a longitude.'); return; }
+      navigator.geolocation.getCurrentPosition(p => { $('#raioLat').value = p.coords.latitude.toFixed(6); $('#raioLng').value = p.coords.longitude.toFixed(6); KC.aviso('Localização marcada. Toque em Salvar.'); }, () => KC.aviso('Não consegui a localização. Permita no navegador ou digite a latitude e a longitude.'), { enableHighAccuracy: true, timeout: 12000 }); };
+    $('#faixaAdd').onclick = KC.tentar(async () => { const ate = +($('#faixaAte').value || '0').replace(',', '.'), taxa = KC.reais($('#faixaTaxa').value || '0'); if (!(ate > 0)) { KC.aviso('Diga até quantos km vale a faixa.'); return; } if (!(taxa >= 0)) { KC.aviso('Taxa inválida.'); return; }
+      await salvarCfg({ entregaRaio: montar([...lerFaixas(), { ate, taxa }]) }, 'Faixa adicionada.'); });
+    $$('[data-raiotirar]').forEach(b => b.onclick = KC.tentar(async () => salvarCfg({ entregaRaio: montar(lerFaixas().filter((f, n) => n !== +b.dataset.raiotirar)) }, 'Faixa removida.')));
+    $$('[data-raiotaxa]').forEach(i => i.onchange = KC.tentar(async () => { const fx = lerFaixas(); fx[+i.dataset.raiotaxa].taxa = KC.reais(i.value); await salvarCfg({ entregaRaio: montar(fx) }, 'Taxa atualizada.'); }));
+    $('#raioSalvar').onclick = KC.tentar(async () => salvarCfg({ entregaRaio: montar(lerFaixas()) }, 'Entrega por raio salva.'));
+  }
+  // ---- Feriados e dias especiais ----
+  function cartaoFeriados(l) {
+    const fs = l.config.feriados || [], br = d => d.split('-').reverse().join('/');
+    return `<div class="cartao" style="margin:16px 0"><h3 style="margin-top:0">🎄 Feriados e dias especiais</h3>
+      <p class="sub">Nessas datas o horário da semana não vale: a loja fica fechada o dia todo ou abre no horário que você escolher. Precisa do <b>horário automático</b> ligado.</p>
+      ${fs.map((f, n) => `<div class="item-linha" style="grid-template-columns:110px 1fr 1fr auto"><b>${br(f.data)}</b><span>${esc(f.nome || '')}</span><span class="sub" style="margin:0">${f.fechado ? 'Fechado' : f.turnos.map(t => `${t.ini} às ${t.fim}`).join(' e ')}</span><button class="btn peq perigo" data-ferirar="${n}" type="button">Remover</button></div>`).join('') || '<p class="sub">Nenhum feriado cadastrado.</p>'}
+      <div class="linha" style="margin-top:8px"><input class="busca" style="max-width:160px" type="date" id="ferData"><input class="busca" style="max-width:180px" id="ferNome" maxlength="40" placeholder="Nome (ex.: Natal)">
+        <label class="chave"><input type="checkbox" id="ferFechado" checked> Fechado</label>
+        <input class="busca" style="max-width:100px" type="time" id="ferIni" value="18:00" disabled><input class="busca" style="max-width:100px" type="time" id="ferFim" value="23:00" disabled>
+        <button class="btn" id="ferAdd" type="button">Adicionar</button></div></div>`;
+  }
+  function ligarFeriados() {
+    const fs = () => (loja.config.feriados || []).map(f => ({ ...f }));
+    $('#ferFechado').onchange = () => { $('#ferIni').disabled = $('#ferFim').disabled = $('#ferFechado').checked; };
+    $('#ferAdd').onclick = KC.tentar(async () => { if (!$('#ferData').value) { KC.aviso('Escolha a data.'); return; }
+      const fechado = $('#ferFechado').checked;
+      await salvarCfg({ feriados: [...fs(), { data: $('#ferData').value, nome: $('#ferNome').value, fechado, turnos: fechado ? [] : [{ ini: $('#ferIni').value, fim: $('#ferFim').value }] }] }, 'Feriado adicionado.'); });
+    $$('[data-ferirar]').forEach(b => b.onclick = KC.tentar(async () => salvarCfg({ feriados: fs().filter((f, n) => n !== +b.dataset.ferirar) }, 'Feriado removido.')));
   }
   async function salvarLoja(campos, msg) {
     loja = await KC.api('PATCH', '/api/painel/loja' + q, campos);
@@ -844,16 +1014,23 @@
         bairro: $('#cfgBairro').value, cidade: $('#cfgCidade').value, uf: $('#cfgUf').value.trim().toUpperCase() };
       const config = { aceiteAuto: $('#cfgAceite').checked, horarioAuto: $('#cfgHorarioAuto').checked,
         tempoEntrega: parseInt($('#cfgTempoEnt').value, 10), tempoRetirada: parseInt($('#cfgTempoRet').value, 10),
+        ultimoPedido: { entrega: parseInt($('#cfgUltEnt').value, 10) || 0, retirada: parseInt($('#cfgUltRet').value, 10) || 0 },
         pagamentos: $$('[data-forma]').filter(i => i.checked).map(i => i.dataset.forma), semana: semana(), fiscal,
         endereco: $('#cfgEndereco').value, pix: { tipo: $('#cfgPixTipo').value, chave: $('#cfgPixChave').value, titular: $('#cfgPixTitular').value, banco: $('#cfgPixBanco').value },
         freteGratisAcima: KC.reais($('#cfgFrete').value || '0') || 0, agendamento: $('#cfgAgenda').checked,
         antecedencia: parseInt($('#cfgAntecedencia').value, 10), diasAgenda: parseInt($('#cfgDiasAgenda').value, 10),
-        fidelidade: { ativo: $('#cfgFid').checked, pedidos: parseInt($('#cfgFidPedidos').value, 10), pct: parseInt($('#cfgFidPct').value, 10) }, linkGoogle: $('#cfgGoogle').value.trim() };
+        cashback: { ativo: $('#cfgCash').checked, pct: parseInt($('#cfgCashPct').value, 10), maxUso: parseInt($('#cfgCashMax').value, 10) },
+        fidelidade: { ativo: $('#cfgFid').checked, modo: $('#cfgFidModo').value, pedidos: parseInt($('#cfgFidPedidos').value, 10), pct: parseInt($('#cfgFidPct').value, 10),
+          cada: KC.reais($('#cfgFidCada').value || '0') || 0, meta: parseInt($('#cfgFidMeta').value, 10) }, linkGoogle: $('#cfgGoogle').value.trim(), instagram: $('#cfgInsta').value.trim(),
+        vitrine: { layout: ($('[name=cfgLayout]:checked') || {}).value || 'lista', banner: { ativo: $('#cfgBanner').checked, titulo: $('#cfgBanTit').value.trim(), subtitulo: $('#cfgBanSub').value.trim(), alvo: $('#cfgBanAlvo').value },
+          aviso: $('#cfgAviso').value.trim(), maisPedidos: $('#cfgMaisPed').checked, avaliacoes: $('#cfgAvalPub').checked, zap: $('#cfgZapFlut').checked, robo: $('#cfgRobo').checked } };
       await salvarLoja({ config }, config.horarioAuto ? `Salvo. Com o horário automático a loja está ${'{estado}'} agora.` : 'Pedidos, pagamento e horário salvos.');
     });
   }
   function ligarLoja() {
     ligarConfig();
+    const fm = $('#cfgFidModo'); if (fm) fm.onchange = () => { $('.fid-pedidos').hidden = fm.value === 'pontos'; $('.fid-pontos').hidden = fm.value !== 'pontos'; };
+    $$('[name=cfgLayout]').forEach(r => r.onchange = () => $$('[name=cfgLayout]').forEach(x => x.closest('.modelo-vis').classList.toggle('sel', x.checked)));
     $('#addBloq').onclick = () => bloquearCliente({}, async () => desenhar());
     $$('[data-desbloq]').forEach(b => b.onclick = KC.tentar(async () => { loja = await KC.api('DELETE', `/api/painel/bloqueios/${encodeURIComponent(b.dataset.desbloq)}${q}`); KC.aviso('Cliente desbloqueado.'); desenhar(); }));
     const imagemLoja = campo => KC.tentar(async () => { const url = await KC.enviarFoto(q); await salvarLoja({ [campo]: url }, 'Imagem salva na vitrine.'); });
@@ -862,7 +1039,7 @@
     if ($('#tirarLogo')) $('#tirarLogo').onclick = KC.tentar(() => salvarLoja({ logo: '' }, 'Logo removida.'));
     if ($('#tirarCapa')) $('#tirarCapa').onclick = KC.tentar(() => salvarLoja({ capa: '' }, 'Capa removida.'));
     $('#copiarLinkLoja').onclick = () => KC.copiar(location.origin + linkLoja(), 'Link da loja copiado.');
-    ligarMesas();
+    ligarMesas(); ligarTotem(); ligarRaio(); ligarFeriados();
     ['cor1', 'cor2'].forEach(id => $('#' + id).oninput = () => { $('#previa').style.background = `linear-gradient(135deg,${$('#cor1').value},${$('#cor2').value})`; });
     $('#salvarLoja').onclick = KC.tentar(async () => {
       const minimo = KC.reais($('#minimo').value || '0');
@@ -1075,7 +1252,7 @@
   // ---------- Relatórios ----------
   // Período (de/até, dias do aparelho), busca e três visões: resumo, pedidos e clientes.
   const diaMenos = n => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const rel = { de: diaMenos(29), ate: hojeLocal(), busca: '', vista: 'resumo', dados: null, social: null };
+  const rel = { de: diaMenos(29), ate: hojeLocal(), busca: '', vista: 'resumo', dados: null };
   const SIT_TXT = { novo: 'Novo', preparo: 'Em preparo', saiu: 'Saiu', pronto: 'Pronto', entregue: 'Concluído', cancelado: 'Cancelado' };
   function telaRelatorios() {
     const atalho = (n, txt) => `<button class="btn peq" data-atalho="${n}">${txt}</button>`;
@@ -1089,11 +1266,11 @@
         <input class="busca" id="relBusca" style="flex:1;min-width:180px" placeholder="Buscar: nº do pedido, cliente, telefone, bairro ou produto" value="${esc(rel.busca)}">
         <button class="btn prim" id="relBuscar">${icone('busca')} Buscar</button>
       </div></div>
-      <div class="seg-painel" role="tablist">${[['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['clientes', 'Pedidos por cliente'], ['curtidas', 'Curtidas e aceitação']].map(([v, t]) => `<button role="tab" data-vista="${v}" class="${rel.vista === v ? 'sel' : ''}">${t}</button>`).join('')}
-        <span class="espaco"></span><button class="btn peq" id="relCsv" disabled>${icone('baixar')} Baixar planilha (CSV)</button></div>
+      <div class="seg-painel" role="tablist">${[['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['clientes', 'Pedidos por cliente'], ['engajamento', 'Curtidas e comentários']].map(([v, t]) => `<button role="tab" data-vista="${v}" class="${rel.vista === v ? 'sel' : ''}">${t}</button>`).join('')}
+        <span class="espaco"></span><button class="btn peq" id="relCsv" disabled>${icone('baixar')} Baixar planilha (CSV)</button><button class="btn peq" id="relPdf" disabled>${icone('baixar')} Baixar PDF</button></div>
       <div id="rel"><p class="sub">Carregando o relatório…</p></div>
       ${KC.propaganda()}
-      ${KC.propaganda('Suporte K\'INFOR todos os dias', 'Dúvida no 2Kclick? Chame no WhatsApp (85) 99698-9287, das 7h às 23h40.')}`;
+      ${KC.propaganda('Suporte K\'INFOR todos os dias', 'Dúvida no 2Kclick? Chame no WhatsApp (85) 98765-3651, das 7h às 23h40. Mensalidade: financeiro (85) 98590-9766.')}`;
   }
   const barras = obj => { const arr = Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 8), max = arr.length ? arr[0][1] : 1;
     return arr.length ? `<div class="barras">${arr.map(([n, v]) => `<div class="barra"><span>${esc(n)}</span><i style="width:${Math.max(4, v / max * 100)}%"></i><b>${brl(v)}</b></div>`).join('')}</div>` : '<p class="sub">Sem vendas no período.</p>'; };
@@ -1111,21 +1288,24 @@
         <div class="cartao"><h3 style="margin-top:0">Por bairro</h3>${barras(r.porBairro)}</div>
         <div class="cartao"><h3 style="margin-top:0">Clientes que mais compram</h3>${barras(Object.fromEntries(d.clientes.slice(0, 8).map(c => [c.nome, c.total])))}</div></div>
       <div class="cartao" style="margin-top:16px"><h3 style="margin-top:0">Avaliações dos clientes</h3>
-        ${d.avaliacoes.length ? d.avaliacoes.slice(0, 30).map(a => `<div class="item-linha" style="grid-template-columns:auto 1fr auto"><b style="color:#ffd200">${'★'.repeat(a.nota)}${'☆'.repeat(5 - a.nota)}</b><span>${esc(a.cliente)} · pedido #${a.numero}${a.comentario ? `<br><span class="sub">“${esc(a.comentario)}”</span>` : ''}</span><span class="sub">${KC.dataHora(a.avaliado)}</span></div>`).join('')
+        ${d.avaliacoes.length ? d.avaliacoes.slice(0, 30).map(a => `<div class="item-linha" style="grid-template-columns:auto 1fr auto"><b style="color:#ffd200">${'★'.repeat(a.nota)}${'☆'.repeat(5 - a.nota)}</b><span>${esc(a.cliente)} · pedido #${a.numero}${a.notaEntrega ? ` · entrega ${'★'.repeat(a.notaEntrega)}` : ''}${a.comentario ? `<br><span class="sub">“${esc(a.comentario)}”</span>` : ''}
+          <br><span class="sub resp-aval" data-resptxt="${a.numero}">${a.resposta ? `<b>Sua resposta:</b> ${esc(a.resposta)}` : ''}</span></span><span class="sub" style="text-align:right">${KC.dataHora(a.avaliado)}<br><button type="button" class="btn peq" data-resp="${a.numero}" data-atual="${esc(a.resposta || '')}">${a.resposta ? 'Editar resposta' : 'Responder'}</button></span></div>`).join('')
           : '<p class="sub">Nenhuma avaliação no período. O cliente avalia na tela de acompanhamento depois que o pedido é concluído.</p>'}</div>`;
   }
-  // Curtidas e aceitação: o que os visitantes da vitrine mais gostam (uma curtida por aparelho, sem cadastro).
-  function vistaCurtidas(d) {
-    const max = d.ranking.length ? d.ranking[0].curtidas : 1;
-    return `<div class="grade-kpi">
-        <div class="kpi"><span>Curtidas na loja</span><b>${d.loja}</b></div>
-        <div class="kpi"><span>Curtidas em produtos</span><b>${d.totalProdutos}</b></div>
-        <div class="kpi"><span>Produtos curtidos</span><b>${d.produtosCurtidos} de ${d.produtosNoCatalogo}</b></div></div>
-      <div class="cartao" style="margin-top:16px"><h3 style="margin-top:0">Produtos mais curtidos</h3>
-        ${d.ranking.length ? `<div class="barras">${d.ranking.slice(0, 15).map(i => `<div class="barra"><span>${esc(i.nome)}</span><i style="width:${Math.max(4, i.curtidas / max * 100)}%"></i><b>${i.curtidas} ♥</b></div>`).join('')}</div>`
-          : '<p class="sub">Nenhuma curtida ainda. Compartilhe o link da sua loja: cada produto tem um coração para o cliente curtir.</p>'}
-        <p class="sub" style="margin-bottom:0">As curtidas vêm dos visitantes da sua loja online (uma por aparelho, sem precisar de cadastro) e mostram a aceitação de cada produto: o que o cliente mais gosta aparece aqui, mesmo antes de vender.</p></div>`;
-  }
+  // Resposta pública da loja a uma avaliação (aparece na vitrine embaixo do comentário).
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-resp]'); if (!b) return;
+    KC.janela(`<h2>Responder avaliação do pedido #${esc(b.dataset.resp)}</h2><p class="sub">A resposta aparece na vitrine, embaixo do comentário do cliente. Deixe em branco para apagar.</p>
+      <label class="campo">Resposta<textarea id="respTxt" rows="4" maxlength="300" placeholder="Obrigado pela avaliação! …">${esc(b.dataset.atual)}</textarea></label>
+      <div class="linha" style="margin-top:12px"><span class="espaco"></span><button class="btn" data-fechar>Cancelar</button><button class="btn prim" id="respOk">${icone('check')} Publicar</button></div>`, (j, fechar) => {
+      $('#respOk', j).onclick = KC.tentar(async () => {
+        const r = await KC.api('POST', `/api/painel/avaliacoes/${encodeURIComponent(b.dataset.resp)}/resposta${q}`, { texto: $('#respTxt', j).value });
+        b.dataset.atual = r.resposta; b.textContent = r.resposta ? 'Editar resposta' : 'Responder';
+        const t = $(`[data-resptxt="${CSS.escape(b.dataset.resp)}"]`); if (t) t.innerHTML = r.resposta ? `<b>Sua resposta:</b> ${esc(r.resposta)}` : '';
+        fechar(); KC.aviso(r.resposta ? 'Resposta publicada na vitrine.' : 'Resposta apagada.');
+      });
+    });
+  });
   function vistaPedidos(d) {
     if (!d.pedidos.length) return '<p class="sub">Nenhum pedido encontrado no período.</p>';
     return `<p class="sub">${d.total} pedido(s)${d.total > d.pedidos.length ? `, mostrando os ${d.pedidos.length} mais recentes` : ''}. Toque no pedido para ver e imprimir de novo.</p>
@@ -1139,6 +1319,50 @@
       <div style="overflow-x:auto"><table class="tabela tabela-rel"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Pedidos</th><th>Total</th><th>Ticket médio</th><th>Último pedido</th><th></th></tr></thead><tbody>
       ${d.clientes.map(c => `<tr><td><b>${esc(c.nome)}</b></td><td>${esc(c.whatsapp)}</td><td>${c.qtd}</td><td><b>${brl(c.total)}</b></td><td>${brl(Math.round(c.total / c.qtd))}</td><td>${KC.dataHora(c.ultimo)}</td>
         <td><a class="btn peq" target="_blank" rel="noopener" href="https://wa.me/55${esc(c.whatsapp)}?text=${encodeURIComponent(`Olá, ${c.nome.split(' ')[0]}! Aqui é da ${loja.nome}. `)}">${icone('zap')} Chamar</a></td></tr>`).join('')}</tbody></table></div>`;
+  }
+  // Curtidas, salvos, compartilhamentos, envios para amigos e comentários de cada produto, e a moderação dos comentários.
+  function vistaEngajamento(e) {
+    if (!e) return '<p class="sub">Carregando curtidas e comentários…</p>';
+    const t = e.totais, cfg = e.config, n = v => v ? String(v) : '–';
+    const kpi = (r, v, s) => `<div class="kpi"><span>${r}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
+    const canais = Object.entries(e.canais).map(([k, v]) => `${({ whatsapp: 'WhatsApp', sistema: 'Compartilhar do celular', copiar: 'Link copiado', link: 'Link', outro: 'Outro' })[k] || k}: ${v}`).join(' · ');
+    const top = e.itens.filter(i => i.vistos || i.curtidas || i.curtidasTotal || i.salvos || i.compartilhados || i.enviados || i.comentarios || i.pedidos);
+    return `<div class="cartao" style="margin-bottom:14px"><div class="linha" style="gap:16px;flex-wrap:wrap">
+        <label class="chave"><input type="checkbox" data-soc="ativo" ${cfg.ativo ? 'checked' : ''}> Curtir, salvar, enviar e compartilhar na vitrine</label>
+        <label class="chave"><input type="checkbox" data-soc="comentarios" ${cfg.comentarios ? 'checked' : ''} ${cfg.ativo ? '' : 'disabled'}> Comentários</label>
+        <label class="chave"><input type="checkbox" data-soc="moderar" ${cfg.moderar ? 'checked' : ''} ${cfg.ativo && cfg.comentarios ? '' : 'disabled'}> Aprovar o comentário antes de aparecer</label></div>
+        <p class="sub" style="margin:8px 0 0">O cliente curte, comenta, salva para depois, envia para um amigo no WhatsApp ou compartilha o link do produto, sem precisar de cadastro. Links e telefones nos comentários são recusados.</p></div>
+      <div class="grade-kpi">${kpi('Visualizações', t.vistos, 'produtos abertos')}${kpi('Curtidas', t.curtidas, 'no período')}${kpi('Salvos', t.salvos, 'guardados para depois')}${kpi('Compartilhados', t.compartilhados + t.enviados, canais)}${kpi('Comentários', t.comentarios, t.pendentes ? `<b style="color:#e0a400">${t.pendentes} para aprovar</b>` : '')}</div>
+      <div class="cartao" style="margin-top:14px"><h3 style="margin-top:0">Produtos de que os clientes mais gostam</h3>
+        ${top.length ? `<div class="eng-item cab"><span></span><span>Produto</span><span class="n">Vistos</span><span class="n">Curtidas</span><span class="n opc">Salvos</span><span class="n opc">Compart.</span><span class="n opc">Coment.</span><span class="n">Pedidos</span><span class="n opc">Conversão</span></div>
+        ${top.slice(0, 60).map(i => `<div class="eng-item">${i.foto ? `<img src="${esc(i.foto)}" alt="" loading="lazy">` : '<span class="sem-foto"></span>'}<span><b>${esc(i.nome)}</b><br><span class="sub">${esc(i.categoria)}${i.curtidasTotal > i.curtidas ? ` · ${i.curtidasTotal} curtidas no total` : ''}</span></span>
+          <span class="n">${n(i.vistos)}</span><span class="n">${n(i.curtidas)}</span><span class="n opc">${n(i.salvos)}</span><span class="n opc">${n(i.compartilhados + i.enviados)}</span><span class="n opc">${n(i.comentarios)}</span><span class="n">${n(i.pedidos)}</span><span class="n opc">${i.conversao === null ? '–' : pct(i.conversao)}</span></div>`).join('')}
+        <p class="sub">Conversão = pedidos com o produto ÷ vezes que ele foi aberto. Muita curtida e pouca venda pode pedir ajuste de preço, foto ou promoção.</p>`
+        : '<p class="sub">Ainda não há curtidas, visualizações ou compartilhamentos no período. Divulgue o link da loja e dos produtos.</p>'}</div>
+      <div class="cartao" style="margin-top:14px"><h3 style="margin-top:0">Comentários</h3>
+        ${e.comentarios.length ? e.comentarios.map(c => `<div class="eng-com ${c.situacao}"><div><b>${esc(c.nome)}</b> em <b>${esc(c.itemNome)}</b> · <span class="sub">${KC.dataHora(c.criado)}${c.situacao === 'pendente' ? ' · <b style="color:#e0a400">aguardando aprovação</b>' : c.situacao === 'oculto' ? ' · oculto' : ''}</span><br>“${esc(c.texto)}”
+            ${c.resposta ? `<div class="sub" style="margin-top:4px">Sua resposta: ${esc(c.resposta)}</div>` : ''}</div>
+          <div class="acoes">${c.situacao !== 'publicado' ? `<button class="btn peq prim" data-com="${c.id}" data-acao="publicado">${c.situacao === 'pendente' ? 'Aprovar' : 'Mostrar'}</button>` : `<button class="btn peq" data-com="${c.id}" data-acao="oculto">Ocultar</button>`}<button class="btn peq" data-com="${c.id}" data-acao="responder">${c.resposta ? 'Editar resposta' : 'Responder'}</button></div></div>`).join('')
+          : '<p class="sub">Nenhum comentário ainda.</p>'}</div>`;
+  }
+  // Relatório em PDF (gerado no navegador): resumo do período, formas de pagamento, mais vendidos, bairros e pedidos.
+  function baixarPdf(d) {
+    const rs = v => 'R$ ' + (v / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.'), r = d.resumo || {};
+    const fat = Object.values(r.porForma || {}).reduce((a, c) => a + c, 0);
+    const ord = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
+    const dia = x => x.split('-').reverse().join('/');
+    const validos = d.pedidos.filter(p => p.status !== 'cancelado');
+    const blocos = [
+      { titulo: 'Resumo do período', larguras: [3, 2], alinhaDireita: [1], linhas: [['Pedidos no período', String(d.total)], ['Pedidos válidos (sem cancelados)', String(validos.length)], ['Faturamento', rs(fat)], ['Ticket médio', rs(r.ticketMedio || 0)], ['Nota média', r.notaMedia ? String(r.notaMedia).replace('.', ',') : '—']] },
+      { titulo: 'Formas de pagamento', larguras: [3, 2], alinhaDireita: [1], cabecalho: ['Forma', 'Total'], linhas: ord(r.porForma).map(([k, v]) => [k, rs(v)]) },
+      { titulo: 'Mais vendidos (R$)', larguras: [3, 2], alinhaDireita: [1], cabecalho: ['Item', 'Total'], linhas: ord(r.porItem).slice(0, 15).map(([k, v]) => [k, rs(v)]) },
+      { titulo: 'Por bairro / retirada', larguras: [3, 2], alinhaDireita: [1], cabecalho: ['Bairro', 'Total'], linhas: ord(r.porBairro).slice(0, 15).map(([k, v]) => [k, rs(v)]) }];
+    if (rel.vista === 'clientes') blocos.push({ titulo: 'Clientes', larguras: [4, 3, 1, 2], alinhaDireita: [2, 3], cabecalho: ['Cliente', 'WhatsApp', 'Pedidos', 'Total'], linhas: d.clientes.slice(0, 300).map(c => [c.nome, c.whatsapp, String(c.qtd), rs(c.total)]) });
+    else blocos.push({ titulo: 'Pedidos', larguras: [1, 3, 4, 2, 2, 2], alinhaDireita: [4, 5], cabecalho: ['Nº', 'Data', 'Cliente', 'Tipo', 'Situação', 'Total'], linhas: d.pedidos.slice(0, 600).map(p => [String(p.numero), KC.dataHora(p.criado), p.cliente, p.tipo, SIT_TXT[p.status] || p.status, rs(p.total)]) });
+    const blob = KC.pdf({ titulo: loja.nome + ' — Relatório', subtitulo: `Período: ${dia(rel.de)} a ${dia(rel.ate)}${rel.busca ? ' · busca: ' + rel.busca : ''}`, blocos, rodape: "2Kclick · K'INFOR" });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `${loja.slug}-relatorio-${rel.de}-a-${rel.ate}.pdf`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   // Planilha simples (abre no Excel): separador ";" e acentos preservados.
   function baixarCsv(d) {
@@ -1154,7 +1378,6 @@
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   async function ligarRelatorios() {
-    const vistaInicio = rel.vista; // se o lojista trocar de vista durante a busca, esta chamada não pinta mais nada
     const recarregar = () => { rel.de = $('#relDe').value || rel.de; rel.ate = $('#relAte').value || rel.ate; rel.busca = $('#relBusca').value.trim(); rel.dados = null; rel.social = null; desenhar(); };
     $('#relBuscar').onclick = recarregar;
     $('#relBusca').onkeydown = e => { if (e.key === 'Enter') recarregar(); };
@@ -1166,17 +1389,6 @@
       recarregar();
     });
     $$('[data-vista]').forEach(b => b.onclick = () => { rel.vista = b.dataset.vista; desenhar(); });
-    if (rel.vista === 'curtidas') { // aceitação não depende do período: busca as curtidas e mostra
-      const alvoC = $('#rel'), csvC = $('#relCsv');
-      if (csvC) { csvC.disabled = true; csvC.title = 'A planilha vale para Pedidos e Pedidos por cliente.'; }
-      if (!rel.social) {
-        try { rel.social = await KC.api('GET', '/api/painel/curtidas' + q); }
-        catch (e) { if (alvoC) alvoC.innerHTML = ''; KC.mostrarErro(e); return; }
-      }
-      if (!alvoC || aba !== 'relatorios' || rel.vista !== vistaInicio) return;
-      alvoC.innerHTML = vistaCurtidas(rel.social);
-      return;
-    }
     if (rel.de > rel.ate) { $('#rel').innerHTML = ''; KC.mostrarErro(new KC.ErroApi('A data inicial está depois da data final. Troque as datas.', 400, 'uso')); return; }
     if (!rel.dados) {
       const de = periodoDe(rel.de).de, ate = periodoDe(rel.ate).ate;
@@ -1184,11 +1396,38 @@
       catch (e) { const a = $('#rel'); if (a) a.innerHTML = ''; KC.mostrarErro(e); return; }
     }
     const alvo = $('#rel');
-    if (!alvo || aba !== 'relatorios' || rel.vista !== vistaInicio) return;
+    if (!alvo || aba !== 'relatorios') return;
     const d = rel.dados;
+    if (rel.vista === 'engajamento') {
+      if (!rel.social) { alvo.innerHTML = vistaEngajamento(null); const de = periodoDe(rel.de).de, ate = periodoDe(rel.ate).ate;
+        try { rel.social = await KC.api('GET', `/api/painel/social${q ? q + '&' : '?'}de=${encodeURIComponent(de)}&ate=${encodeURIComponent(ate)}`); } catch (e) { alvo.innerHTML = ''; KC.mostrarErro(e); return; } }
+      if (aba !== 'relatorios' || rel.vista !== 'engajamento' || !$('#rel')) return;
+      $('#rel').innerHTML = vistaEngajamento(rel.social); $('#relCsv').disabled = true; ligarEngajamento(); return;
+    }
     alvo.innerHTML = ({ resumo: vistaResumo, pedidos: vistaPedidos, clientes: vistaClientes })[rel.vista](d);
     const csv = $('#relCsv'); csv.disabled = rel.vista === 'resumo'; csv.title = rel.vista === 'resumo' ? 'Escolha Pedidos ou Pedidos por cliente para baixar' : ''; csv.onclick = () => baixarCsv(d);
+    const pdfBt = $('#relPdf'); if (pdfBt) { pdfBt.disabled = false; pdfBt.onclick = () => baixarPdf(d); }
     $$('[data-verped]', alvo).forEach(tr => tr.onclick = () => verPedido(d.pedidos.find(x => x.numero === +tr.dataset.verped)));
+  }
+  function ligarEngajamento() {
+    const recarregar = () => { rel.social = null; desenhar(); };
+    $$('[data-soc]').forEach(c => c.onchange = KC.tentar(async () => {
+      const atual = { ...rel.social.config, [c.dataset.soc]: c.checked };
+      await KC.api('PATCH', '/api/painel/loja' + q, { config: { social: atual } });
+      KC.aviso('Configuração salva. A vitrine já mostra a mudança.'); recarregar();
+    }));
+    $$('[data-com]').forEach(b => b.onclick = KC.tentar(async () => {
+      const id = b.dataset.com, c = rel.social.comentarios.find(x => String(x.id) === id);
+      if (b.dataset.acao === 'responder') {
+        KC.janela(`<h2>Responder ${esc(c.nome)}</h2><p class="sub">“${esc(c.texto)}”</p><label class="campo">Sua resposta (aparece embaixo do comentário, com o nome da loja)<textarea id="resp" rows="3" maxlength="280">${esc(c.resposta)}</textarea></label>
+          <div class="linha"><span class="espaco"></span><button class="btn" data-fechar>Cancelar</button><button class="btn prim" id="okResp">Salvar resposta</button></div>`, (j, fechar) => {
+          $('#okResp', j).onclick = KC.tentar(async () => { await KC.api('PATCH', `/api/painel/comentarios/${id}${q}`, { resposta: $('#resp', j).value.trim() }); fechar(); KC.aviso('Resposta salva.'); recarregar(); });
+        });
+        return;
+      }
+      await KC.api('PATCH', `/api/painel/comentarios/${id}${q}`, { situacao: b.dataset.acao });
+      KC.aviso(b.dataset.acao === 'oculto' ? 'Comentário ocultado da vitrine.' : 'Comentário publicado na vitrine.'); recarregar();
+    }));
   }
   function verPedido(p) {
     KC.janela(`<h2>Pedido #${p.numero}</h2><p class="sub">${KC.dataHora(p.criado)} · ${SIT_TXT[p.status] || ''}${p.motivo ? ' · motivo: ' + esc(p.motivo) : ''}</p>
@@ -1261,7 +1500,7 @@
 
   // ---------- Conta e segurança ----------
   function telaConta() {
-    return `${cartaoPlano(true)}<div class="cartao" style="max-width:520px"><h3 style="margin-top:0">${icone('escudo')} Segurança da conta</h3>
+    return `<div class="cartao" style="max-width:520px"><h3 style="margin-top:0">${icone('escudo')} Segurança da conta</h3>
       <p class="sub">Você entrou como <b>${esc(eu.email)}</b>.</p>
       <label class="campo">Senha atual<input type="password" id="atual" autocomplete="current-password"></label><br>
       <label class="campo">Nova senha (mínimo 8 caracteres)<input type="password" id="nova" autocomplete="new-password"></label><br>
@@ -1281,10 +1520,39 @@
         <label class="campo">Modelo da via da cozinha<select id="impModCoz">${typeof MODELOS_DOC !== 'undefined' ? MODELOS_DOC.producao.lista.map(([v, r]) => `<option value="${v}">${esc(r)}</option>`).join('') : ''}</select></label><br>
         <button class="btn" id="impTeste">${icone('impressora')} Imprimir comanda de teste</button>
         <p class="sub" style="font-size:13px;margin:10px 0 0">Vale para este aparelho. Para imprimir sem a janela de confirmação, a K'INFOR configura o Chrome do computador do balcão no modo de impressão automática.</p></div>
-      <p style="margin-top:16px"><button class="btn peq" id="tAnim">Animações: ${document.documentElement.dataset.animacoes === 'on' ? 'ligadas' : 'desligadas'}</button>
-      <button class="btn peq" id="tMasc">Robô: ${document.documentElement.dataset.mascote === 'on' ? 'visível' : 'escondido'}</button></p>`;
+      </div>${telaSons()}${telaAparencia()}<div class="cartao" style="max-width:520px;margin-top:16px">
+      <p style="margin-top:0"><button class="btn peq" id="tAnim">Animações: ${document.documentElement.dataset.animacoes === 'on' ? 'ligadas' : 'desligadas'}</button>
+      <button class="btn peq" id="tMasc">Robô: ${document.documentElement.dataset.mascote === 'on' ? 'visível' : 'escondido'}</button></p></div>`;
+  }
+  // Aparência: o lojista escolhe o modelo do painel (cores, menu, botões e densidade). Muda na hora e vale para a loja toda.
+  const CORES_MV = { kclaro: ['#F6F4FB', '#171344', '#ffffff', '#D9D1F2', '#7028D9'], espacial: ['#080810', '#0b0920', '#171344', '#7028D9', '#A855F7'], mosaico: ['#2a0032', '#1f0026', '#3a0f47', '#9a62b3', '#009490'], grafite: ['#101317', '#0b0d10', '#1a1e24', '#56606e', '#2f6fed'], oceano: ['#071a2f', '#05121f', '#0e2a47', '#3b78b8', '#0e7bd6'], claro: ['#f4f5f9', '#ffffff', '#e9eaf1', '#b9bdd0', '#5b0fa0'] };
+  function telaAparencia() {
+    const v = KC.visual(), cor = v.tema, [f, t, c, sv, a] = CORES_MV[cor];
+    const prev = (k, o) => { const tema = k === 'tema' ? o : cor, [ff, tt, cc, ss, aa] = CORES_MV[tema], lat = (k === 'layout' ? o : v.layout) === 'lateral', r = { padrao: '4px', redondos: '9px', retos: '1px' }[k === 'botoes' ? o : v.botoes];
+      return `<span class="mv-tela ${lat ? 'lat' : ''}" style="--mv-f:${ff};--mv-t:${tt};--mv-c:${cc};--mv-s:${ss};--mv-a:${aa};--mv-r:${r}"><span class="mv-top"><i></i><i></i><i></i></span><span class="mv-corpo"><i></i><i></i><i></i><i></i><i></i><i></i></span></span>`; };
+    return `<div class="cartao" style="margin-top:16px"><h3 style="margin-top:0">${icone('olho')} Aparência do painel</h3><p class="sub">Escolha o modelo que fica melhor para você. Muda na hora e vale para todos os aparelhos da loja.</p>
+      ${Object.entries(KC.VISUAL).map(([k, ops]) => `<h4 style="margin:14px 0 8px">${{ tema: 'Cores', layout: 'Menu', botoes: 'Botões', densidade: 'Tamanho' }[k]}</h4>
+        <div class="modelos-vis">${ops.map(([o, nome, desc]) => `<button type="button" class="modelo-vis ${v[k] === o ? 'sel' : ''}" data-vis="${k}" data-op="${o}" aria-pressed="${v[k] === o}">${prev(k, o)}<b>${esc(nome)}</b><small>${esc(desc)}</small></button>`).join('')}</div>`).join('')}</div>`;
+  }
+  function telaSons() {
+    const p = prefsSom(), sel = (id, v) => `<select id="${id}">${SONS.map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    return `<div class="cartao" style="max-width:520px;margin-top:16px" id="cartaoSons"><h3 style="margin-top:0">🔔 Sons do painel</h3>
+      <p class="sub" style="margin-top:0">Vale para este aparelho: o computador do caixa pode tocar e o tablet da cozinha ficar em silêncio, por exemplo.</p>
+      <div class="linha"><label class="campo" style="flex:1">Pedido novo${sel('somPedido', p.pedido)}</label><button class="btn peq" data-testar="somPedido" style="align-self:end">▶ Testar</button></div><br>
+      <div class="linha"><label class="campo" style="flex:1">Chamado da mesa (garçom e conta)${sel('somChamado', p.chamado)}</label><button class="btn peq" data-testar="somChamado" style="align-self:end">▶ Testar</button></div><br>
+      <label class="campo">Volume <span class="sub" id="somVolTxt">${p.volume}%</span><input type="range" id="somVol" min="5" max="100" step="5" value="${p.volume}"></label><br>
+      <label class="chave"><input type="checkbox" id="somRepetir" ${p.repetir ? 'checked' : ''}>Tocar de novo a cada 30 segundos enquanto o chamado não for atendido</label>
+      <p class="sub" style="font-size:13px;margin:10px 0 0">Com "Sem som", o aviso continua na tela (faixa amarela e o robô), só não toca.</p></div>`;
+  }
+  function ligarSons() {
+    if (!$('#cartaoSons')) return;
+    const salvar = () => { guardarSom({ pedido: $('#somPedido').value, chamado: $('#somChamado').value, volume: +$('#somVol').value, repetir: $('#somRepetir').checked }); $('#somVolTxt').textContent = $('#somVol').value + '%'; };
+    ['#somPedido', '#somChamado', '#somRepetir'].forEach(id => $(id).onchange = () => { salvar(); KC.aviso('Som salvo neste aparelho.'); if (id !== '#somRepetir') tocarSom($(id).value); });
+    $('#somVol').oninput = salvar; $('#somVol').onchange = () => tocarSom($('#somChamado').value);
+    $$('[data-testar]').forEach(b => b.onclick = () => { const v = $('#' + b.dataset.testar).value; if (v === 'desligado') KC.aviso('Está em "Sem som": não vai tocar.'); else tocarSom(v); });
   }
   function ligarConta() {
+    ligarSons();
     $('#trocar').onclick = KC.tentar(async () => {
       if ($('#nova').value !== $('#nova2').value) { KC.mostrarErro(new KC.ErroApi('As duas senhas novas não são iguais. Digite de novo.', 400, 'uso')); return; }
       await KC.api('POST', '/api/senha', { atual: $('#atual').value, nova: $('#nova').value });
@@ -1301,6 +1569,10 @@
     });
     $('#impTeste').onclick = () => Impressao.imprimir(Impressao.comanda(loja, { numero: 0, criado: new Date().toISOString(), tipo: 'entrega', cliente: 'Cliente de teste', whatsapp: '85999999999',
       endereco: 'Rua de Teste, 100', bairro: 'Centro', itens: [{ qtd: 1, nome: 'Item de teste', total: 1000, detalhe: 'Grande · Bacon · Obs.: sem cebola' }, { qtd: 1, nome: 'Item de teste', total: 1000, detalhe: 'Grande · Bacon · Obs.: sem cebola' }], subtotal: 2000, taxa: 500, desconto: 0, total: 2500, previsao: new Date(Date.now() + 45 * 60000).toISOString(), pagamento: 'Dinheiro (troco para R$ 50)' }, 'TESTE DE IMPRESSÃO'), +$('#impCopias').value);
+    $$('[data-vis]').forEach(b => b.onclick = KC.tentar(async () => {
+      const novo = KC.visual({ [b.dataset.vis]: b.dataset.op }); desenhar();
+      try { loja = await KC.api('PATCH', '/api/painel/loja' + q, { config: { visualPainel: novo } }); } catch (e) { KC.mostrarErro(e); }
+    }));
     $('#tAnim').onclick = () => { KC.alternar('animacoes'); desenhar(); };
     $('#tMasc').onclick = () => { KC.alternar('mascote'); desenhar(); };
   }
@@ -1316,7 +1588,7 @@
     try {
       if (podeNotificar() && Notification.permission === 'granted') {
         const n = new Notification(`Pedido novo #${p.numero} · ${loja.nome}`, { body: `${p.cliente} · ${brl(p.total)} · ${p.tipo === 'entrega' ? 'Entrega' : p.tipo === 'mesa' ? nomeMesaP(p) : 'Retirada'}${p.status === 'preparo' ? ' · aceito automaticamente' : ''}`,
-          icon: 'assets/icone-192.png', tag: 'pedido-' + p.numero, requireInteraction: true });
+          icon: '/assets/icone-192.png', tag: 'pedido-' + p.numero, requireInteraction: true });
         n.onclick = () => { window.focus(); n.close(); };
       }
     } catch { /* navegador sem notificação */ }
@@ -1334,16 +1606,9 @@
   let robo;
   function conectar() {
     const fonte = new EventSource('/api/painel/eventos' + q);
-    let esperaUso;
-    const atualizarUso = () => {
-      clearTimeout(esperaUso);
-      esperaUso = setTimeout(async () => {
-        try { loja = await KC.api('GET', '/api/painel/loja' + q); if (!$('.fundo-janela')) desenhar(); } catch { /* tenta no próximo pedido */ }
-      }, 800);
-    };
     fonte.addEventListener('pedido', ev => {
       const p = JSON.parse(ev.data);
-      atualizarPedido(p); bip(); avisoForaDaTela(p); atualizarUso();
+      atualizarPedido(p); bip(); avisoForaDaTela(p);
       const auto = p.status === 'preparo';
       if (celular()) colunaCel = auto ? 'preparo' : 'novo';
       const quando = Impressao.preferencias().quando;
@@ -1362,7 +1627,23 @@
       if (e) { e.textContent = loja.aberta ? 'Aberta' : 'Fechada'; e.className = 'etiqueta ' + (loja.aberta ? 'st-ativa' : 'st-cancelada'); }
       if (b) b.textContent = loja.aberta ? 'Fechar agora' : 'Abrir agora';
     });
+    fonte.addEventListener('chamado', ev => {
+      const c = JSON.parse(ev.data); chamados = [...chamados.filter(x => x.id !== c.id), c];
+      somChamado();
+      const txt = c.tipo === 'conta' ? `${nomeChamado(c)} pediu a conta${c.pagamento ? ' (' + c.pagamento + ')' : ''}!` : `${nomeChamado(c)} está chamando o garçom!`;
+      robo.falar('🔔 ' + txt);
+      if (aba === 'pedidos' && !$('.fundo-janela')) desenhar(); else KC.aviso('🔔 ' + txt + ' Veja em Pedidos.', 9000);
+      if (document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('🔔 ' + txt, { tag: 'chamado-' + c.id }); } catch { /* ignora */ } }
+    });
+    fonte.addEventListener('chamadoAtendido', ev => { const d = JSON.parse(ev.data), c = chamados.find(x => x.id === d.id); if (c && !c.atendido) { c.atendido = new Date().toISOString(); if (aba === 'pedidos' && !$('.fundo-janela')) desenhar(); } });
     fonte.addEventListener('avaliacao', ev => { const d = JSON.parse(ev.data); robo.falar(`Um cliente avaliou o pedido com ${'★'.repeat(d.nota)}. Veja em Relatórios.`); });
+    fonte.addEventListener('agenda', ev => { const d = JSON.parse(ev.data);
+      if (d.tipo === 'novo' && d.cliente) robo.falar(`Novo agendamento nº ${d.numero}: ${d.cliente}${d.profissional ? ' com ' + d.profissional : ''}.`);
+      if (d.tipo === 'cancelado') robo.falar(`${d.cliente} cancelou o agendamento nº ${d.numero}.`);
+      if (aba === 'agenda' && !$('.fundo-janela')) KC.recarregarAgenda?.(); });
+    fonte.addEventListener('social', ev => { const d = JSON.parse(ev.data); if (d.tipo !== 'comentario') return;
+      robo.falar(d.situacao === 'pendente' ? `${d.nome} comentou em ${d.itemNome}. Aprove em Relatórios › Curtidas e comentários.` : `${d.nome} comentou em ${d.itemNome}.`);
+      if (aba === 'relatorios' && rel.vista === 'engajamento' && !$('.fundo-janela')) { rel.social = null; desenhar(); } });
     fonte.addEventListener('status', ev => { atualizarPedido(JSON.parse(ev.data)); if (!$('.fundo-janela')) desenhar(); });
     // Situação de um aviso de WhatsApp mudou (enviado ou falhou): busca de novo, sem pressa.
     let espera;
@@ -1375,7 +1656,7 @@
   window.addEventListener('hashchange', () => {
     aba = location.hash.slice(1) || 'pedidos';
     if (!loja) return; // ainda carregando: a primeira tela já sai na aba nova
-    if (aba === 'relatorios') rel.dados = null;
+    if (aba === 'relatorios') { rel.dados = null; rel.social = null; }
     if (aba === 'loja' || aba === 'cardapio') { recarregarLoja().catch(KC.mostrarErro); return; }
     desenhar();
   });
@@ -1386,14 +1667,16 @@
   (async () => {
     try {
       eu = (await KC.api('GET', '/api/eu')).usuario;
-      if (eu.papel === 'revenda' && !lojaParam) { location.href = 'revenda.html'; return; }
+      if (eu.papel === 'revenda' && !lojaParam) { location.href = '/revenda'; return; }
       [loja, pedidos, entregadores] = await Promise.all([KC.api('GET', '/api/painel/loja' + q), KC.api('GET', '/api/painel/pedidos' + q), KC.api('GET', '/api/painel/entregadores' + q)]);
     } catch (e) { app.innerHTML = `<p class="sub">Não foi possível abrir o painel.</p>`; KC.mostrarErro(e); return; }
+    if (loja.config.visualPainel && !lojaParam) KC.visual(loja.config.visualPainel); // o visual escolhido pelo lojista vale em qualquer aparelho // o visual escolhido pelo lojista vale em qualquer aparelho
     document.title = tituloBase();
     robo = KC.mascote([`Oi! Este é o painel da ${loja.nome}. Os pedidos novos piscam em amarelo e tocam um aviso.`,
       'Acabou um ingrediente? Em Cardápio, desligue "Disponível" e o item sai da venda na hora.',
       'Em Minha loja você muda as cores, as taxas por bairro e cria cupons.',
       'Dúvida? O suporte K\'INFOR atende todos os dias, das 7h às 23h40.']);
+    KC.api('GET', '/api/painel/chamados' + q).then(c => { chamados = c; if (aba === 'pedidos' && !$('.fundo-janela')) desenhar(); }).catch(() => {});
     desenhar(); conectar();
   })();
 })();

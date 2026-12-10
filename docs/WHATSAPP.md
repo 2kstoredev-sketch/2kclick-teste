@@ -81,3 +81,13 @@ A Meta cobra por mensagem de modelo entregue, com valor por categoria e país. C
 - Número próprio de cada loja (hoje um número central da K'INFOR envia para todas as lojas, com o nome da loja na mensagem).
 - Receber a confirmação de entrega e leitura pelos webhooks da Meta.
 - Botão de resposta rápida no modelo do motoboy ("Peguei o pedido", "Entreguei").
+
+
+## Link de rastreio do motoboy (0.17.0)
+
+No modo manual a mensagem do motoboy ganha a linha "Iniciar a entrega (o cliente acompanha ao vivo): https://…/e/…". No modelo oficial `entrega` o link vai no mesmo parâmetro do mapa ("<mapa> · Iniciar entrega: <link>"), então o modelo aprovado na Meta não precisa mudar.
+
+
+## 2Kagenda (0.18.0)
+
+Os avisos da agenda (confirmação, sinal, lembrete de 24 h e de 2 h, cancelamento e pedido de avaliação) usam o modelo `agenda_aviso`, com **uma variável** que recebe o texto pronto. Cadastre e aprove esse modelo na Meta (categoria Utilidade). Para usar outro nome, informe `modeloAgenda` na configuração do WhatsApp.

@@ -1,6 +1,10 @@
 // 2Kclick — loja do cliente final: vitrine, item, sacola, finalização e acompanhamento.
 'use strict';
 (() => {
+  // Fotos ilustradas: no servidor do 2Kclick (/demo/) vêm de /assets/demo/; aberta sozinha (arquivo ou outro servidor),
+  // de assets/demo/, que aponta para a mesma pasta de imagens.
+  const urlFoto = f => !f.startsWith('/assets/demo/') || location.pathname.startsWith('/demo/') ? f : f.slice(1);
+  const fotoOu = i => i.foto ? `<img src="${KC.esc(urlFoto(i.foto))}" alt="" loading="lazy">` : KC.icone(i.icone);
   const { $, $$, brl, esc, icone } = KC;
   let dados = KC.carregar();
   const slug = KC.param('loja') || dados.lojas[0].slug;
@@ -40,9 +44,9 @@
     const cats = l.categorias.map(c => ({ ...c, itens: c.itens.filter(i => !i.oculto) })).filter(c => c.itens.length);
     const destaques = cats.flatMap(c => c.itens).filter(i => i.destaque && !i.indisponivel);
     app.innerHTML = `
-      <div class="capa"></div>
+      <div class="capa"${l.capa ? ` style="background:url('${esc(urlFoto(l.capa))}') center/cover"` : ''}></div>
       <div class="cabeca"><div class="cartao-loja">
-        <div class="logo-loja">${esc(KC.iniciais(l.nome))}</div>
+        <div class="logo-loja">${l.logo ? `<img src="${esc(urlFoto(l.logo))}" alt="">` : esc(KC.iniciais(l.nome))}</div>
         <div><h1>${esc(l.nome)}</h1>
           <div class="info"><span class="${l.aberta ? 'aberto' : 'fechado'}">${l.aberta ? 'Aberto agora' : 'Fechado agora'}</span>
           <span>${esc(l.horario)}</span>
@@ -52,11 +56,11 @@
       <nav class="abas" aria-label="Categorias">${cats.map((c, n) => `<a href="#cat-${c.id}" class="${n ? '' : 'ativo'}">${esc(c.nome)}</a>`).join('')}</nav>
       <div class="conteudo">
         ${destaques.length ? `<h2 class="cat">Destaques</h2><div class="destaques">${destaques.map(i => `
-          <button class="destaque" data-item="${i.id}"><div class="foto">${icone(i.icone)}</div><div class="t">${esc(i.nome)}<br><span class="preco">${i.tamanhos ? '<small>a partir de</small> ' : ''}${brl(precoMin(i))}</span></div></button>`).join('')}</div>` : ''}
+          <button class="destaque" data-item="${i.id}"><div class="foto">${fotoOu(i)}</div><div class="t">${esc(i.nome)}<br><span class="preco">${i.tamanhos ? '<small>a partir de</small> ' : ''}${brl(precoMin(i))}</span></div></button>`).join('')}</div>` : ''}
         ${cats.map(c => `<section id="cat-${c.id}"><h2 class="cat">${esc(c.nome)}</h2><div class="itens">${c.itens.map(i => {
           const indisp = i.indisponivel || !temEstoque(i);
           return `<button class="item ${indisp ? 'indisp' : ''}" data-item="${i.id}" ${indisp ? 'aria-disabled="true"' : ''}>
-            <div class="foto">${icone(i.icone)}</div>
+            <div class="foto">${fotoOu(i)}</div>
             <div><h3>${esc(i.nome)}</h3><p>${esc(i.desc || '')}</p>
             <span class="preco">${indisp ? 'Indisponível no momento' : `${i.tamanhos ? '<small>a partir de</small> ' : ''}${brl(precoMin(i))}`}</span></div></button>`;
         }).join('')}</div></section>`).join('')}
@@ -97,7 +101,7 @@
     (it.grupos || []).forEach(g => { st.sel[g] = []; });
     if (it.variacoes) st.cor = it.variacoes.cores.find(c => it.variacoes.tamanhos.some(t => (it.variacoes.estoque[c + '|' + t] || 0) > 0));
 
-    KC.janela(`<div class="foto foto-g">${icone(it.icone)}</div><div class="corpo"><h2>${esc(it.nome)}</h2><p style="color:#6b6e80;margin:0 0 10px">${esc(it.desc || '')}</p><div id="opcoes"></div>
+    KC.janela(`<div class="foto foto-g">${fotoOu(it)}</div><div class="corpo"><h2>${esc(it.nome)}</h2><p style="color:#6b6e80;margin:0 0 10px">${esc(it.desc || '')}</p><div id="opcoes"></div>
       <label class="campo-l" style="margin-top:12px">Alguma observação?<textarea id="obs" rows="2" maxlength="140" placeholder="Ex.: sem cebola, bem passado"></textarea></label></div>
       <div class="pe-janela"><div class="qtd"><button type="button" id="menos" aria-label="Diminuir">−</button><span id="qtd">1</span><button type="button" id="mais" aria-label="Aumentar">+</button></div>
       <button class="btn-loja" id="adicionar"><span>Adicionar</span><span id="valor"></span></button></div>`, (j, fechar) => {

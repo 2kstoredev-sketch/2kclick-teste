@@ -4,6 +4,153 @@ Loja online própria para restaurantes, pizzarias, hamburguerias, espetarias, a�
 
 Autor: Gleison Forte · K'INFOR SISTEMA PDV · www.kinfor.com.br
 
+## Versão 0.32.0 — Cashback e relatório em PDF
+- **Cashback**: a loja define quanto devolve (1% a 30% do pedido, sem a taxa) e quanto do pedido pode ser pago com saldo. O saldo entra quando o pedido é concluído, é identificado pelo WhatsApp do cliente, aparece na sacola ("💚 Usar meu cashback") e volta se o pedido for cancelado. O servidor confere o saldo e o limite; o cliente não consegue alterar o valor.
+- **Relatório em PDF**: botão "Baixar PDF" em Relatórios, com resumo do período, formas de pagamento, mais vendidos, bairros e a lista de pedidos (ou de clientes). Gerado no navegador, sem biblioteca.
+- Testes novos: `testes/t_cashback.py` (servidor de verdade) e `testes/t_pdf.js`.
+
+## Versão 0.31.0 — Entrega por raio, feriados e pausa programada de item
+- **Entrega por raio (km)**: a loja marca onde fica e cadastra faixas (ex.: até 3 km R$ 5, até 8 km R$ 12). Na vitrine o cliente toca em "Usar minha localização" e a taxa sai da faixa, calculada no servidor. Funciona junto com os bairros; fora do raio o pedido é recusado com aviso claro.
+- **Feriados e dias especiais**: nessas datas a loja fica fechada o dia todo ou abre no horário escolhido, e o horário automático, "abre amanhã às…" e o limite de pedidos respeitam isso.
+- **Pausa programada de item**: o item some da vitrine entre duas datas e volta sozinho (botão ⏸ no cardápio do painel).
+- Testes novos em `testes/t_extras.js`, já dentro do `npm run teste`.
+
+## Versão 0.30.0 — K'zinho também na mesa/comanda, no totem, no balcão e na agenda
+- **Mesa e comanda (QR Code)**: na tela de atendimento o K'zinho explica garçom, conta e cardápio; no cardápio dá as boas-vindas na mesa, faz o passeio guiado (começando pela faixa da mesa e mostrando o 🔔 Garçom e o WhatsApp), entende "chamar o garçom" e "pedir a conta" no microfone e oferece pedir ajuda no WhatsApp já dizendo a mesa.
+- **Totem e balcão**: K'zinho maior no totem, convidando a tocar na tela e ajudando até o fim.
+- **Agenda (2Kagenda)**: se apresenta, faz o passeio guiado (serviço, profissional, dia, horário, dados, Agendar), dá dica a cada passo, entende no microfone "quero corte e barba amanhã com o João", comemora com pirueta ao agendar e pede a avaliação depois. Com botão para tirar o som, minimizar e esconder.
+- O botão do WhatsApp da mesa foi para a direita, para não ficar em cima do K'zinho.
+
+## Versão 0.29.0 — K'zinho brincando, falando e ouvindo no cardápio
+- **Brincadeiras**: de vez em quando o K'zinho dá **pirueta**, **giro**, **aceno** e **dancinha**; acena ao chegar e comemora com pirueta e "**Chegou!** 🎉" quando um produto vai para a sacola.
+- **Fala em voz alta** (voz do próprio aparelho, em português, sem ler os emojis), com o botão **🔊/🔇 para tirar o som**; a escolha fica guardada.
+- **Ouve o cliente** pelo microfone: "quero dois refrigerante lata" acha o produto com a quantidade e põe na sacola com um toque; "minha sacola", "acompanhar pedido" e "falar com a loja" também funcionam.
+- **Passeio guiado** na primeira visita ("Quer que eu te mostre como pedir?"): destaca a busca, as categorias, os produtos, a sacola e o menu do app. Também fica em "Me mostra como funciona".
+- **Minimizar** (botão –): vira uma bolinha discreta no canto, com aviso verde quando tem novidade; tocar traz ele de volta. Continua dando para **esconder** de vez ou o lojista desligar em Minha loja › Vitrine.
+- Animações respeitam o "reduzir movimento" do aparelho. (Correção: na vitrine o K'zinho não flutuava porque a opção de animações só era lida no painel.)
+
+## Versão 0.28.0 — Instalar como app no celular (Android e iPhone) e no computador
+- Botão **📲 Instalar app** no painel do lojista, na revenda e na tela de entrar. O app fica com o **ícone da marca** na tela inicial e abre em tela cheia, sem loja de aplicativos.
+- **Android, Chrome e Edge**: abre o pedido de instalação do próprio aparelho. Sem ele (Samsung Internet, Firefox), mostra o caminho pelo menu.
+- **iPhone e iPad**: passo a passo do Safari (Compartilhar › Adicionar à Tela de Início › Adicionar). Em outro navegador do iPhone, orienta abrir no Safari e copia o endereço.
+- **Vitrine de cada loja**: no iPhone, a faixa "Instale o app" ganhou o botão **Ver como**, com o mesmo passo a passo, o nome e a logo da loja (o app instalado leva o nome e a logo do estabelecimento).
+- O botão some quando o sistema já está aberto pelo ícone (instalado).
+
+## Versão 0.27.0 — K'INFOR Claro como padrão e cores dos botões pelo que fazem
+- **Novo padrão de instalação dos painéis (lojista, revenda e entrar): K'INFOR Claro**: área clara com texto escuro (lê bem com luz forte, reflexo e monitor simples) e a marca no topo em degradê espacial. O **K'INFOR Espacial** e os outros modelos continuam em Conta › Aparência; quem já escolheu um visual continua com o dele.
+- **Cores dos botões pelo que fazem** (temas K'INFOR): **verde** conclui (Aceitar e preparar, Pronto, Saiu, Entregue, Salvar, Atender), **vermelho** recusa/cancela/exclui, **laranja** pede atenção (Pausar pedidos, ajustes) e **azul** consulta. Mesma regra da 2kStore, do 2KPDV e do 2Kcloud.
+- **Totem**: Continuar em verde, Cancelar/Recomeçar em vermelho e Pagar no caixa em laranja; o resto segue as cores da loja. A vitrine do cliente continua com as cores de cada estabelecimento.
+
+## Versão 0.26.0 — Identidade visual oficial K'INFOR (tema Espacial)
+- **Novo tema padrão "K'INFOR Espacial"** nos painéis (lojista, revenda e tela de entrar) com a paleta oficial: preto espacial `#080810`, azul profundo `#171344`, azul cósmico `#3524A8`, roxo tecnológico `#7028D9`, roxo neon `#A855F7` e lilás luminoso `#C9A7FF`.
+- Fundo espacial em degradê com estrelas discretas, topo em vidro com linha neon, cartões com borda holográfica, botão principal em degradê com brilho neon, indicadores com volume (3D leve) e foco lilás nos campos.
+- **Animações suaves que podem ser desligadas** (Conta › Animações; também respeita o "reduzir movimento" do aparelho).
+- É o **padrão de instalação**: o lojista continua livre para trocar cores, menu, botões e tamanho em Conta › Aparência (K'INFOR Espacial, K'INFOR clássico, Grafite, Oceano, Claro). Quem já tinha escolhido um visual continua com o dele.
+- K'zinho (mascote original) e o K em mosaico da marca preservados. A vitrine e o totem de cada loja continuam com as cores do próprio estabelecimento.
+
+## Versão 0.25.0 — Totem de autoatendimento no balcão
+- **Modo Totem**: qualquer tablet ou totem com navegador vira um autoatendimento no balcão, pelo link `/totem/<código>` (Minha loja › **Totem de autoatendimento**). Nada para instalar.
+- **Tela inicial** com a logo, o nome, as fotos dos produtos passando e **Toque para começar**. Loja fechada: mostra quando abre.
+- **Comer aqui ou para levar** (opcional), depois o **cardápio em tela cheia**: fotos grandes, categorias na lateral (tablet em pé: no topo), botões grandes.
+- **Fechamento em passos**: sacola com + e −, **"Vai querer acompanhar?"** (bebida, porção, sobremesa: entra com um toque), **nome no teclado da própria tela** e **forma de pagamento**: **Pix pela tela** (QR Code com o valor) ou **pagar no caixa** (cartão ou dinheiro).
+- **Senha grande** no fim (o número do pedido), o QR do Pix quando for o caso e a **impressão da senha** (opcional; com `--kiosk-printing` no Chrome sai direto na térmica). Volta sozinho para o início.
+- **Parado no meio**: pergunta "Ainda está aí?" com contagem e recomeça com a sacola vazia (tempo ajustável).
+- **Área do responsável**: 5 toques no canto de baixo à esquerda e o **PIN** do totem para recarregar o cardápio ou sair.
+- No painel o pedido chega como **Totem** (com "COMER AQUI"/"PARA LEVAR" na observação e na comanda); opção de **já ir para a produção**. O totem tem limite de pedidos próprio (não trava em hora de movimento) e o link pode ser trocado a qualquer momento.
+
+## Versão 0.24.0 — Visão geral do lojista (estilo dashboard)
+
+- **Nova aba Visão geral** no painel: saudação, **vendas do período com a variação em % em relação ao período anterior** (▲ verde / ▼ vermelho), clientes, novos clientes, descontos e nota média; cartões de pedidos, ticket médio, **tipos de pedido** (entrega, retirada, mesa, com %) e cancelados; **gráfico de linhas por hora ou por dia** com o período anterior tracejado; **rosca das formas de pagamento**; **mais pedidos**; **últimos pedidos** com o status; cartão colorido do **programa de fidelidade** (prêmios usados, regra de pontos) ou do produto mais pedido, e pedidos com cupom. Filtros em pílulas: Hoje, Ontem, 7 dias e Este mês. Funciona em todas as cores do painel, com números subindo e a linha se desenhando (desliga com as animações).
+- Mesmo desenho da 2kStore (Início da retaguarda) e da 2Kcloud (visual Moderno): os arquivos `painel-moderno.js` e `painel-moderno.css` são os mesmos nos três sistemas.
+- Teste novo: `testes/t_visao.py`.
+
+## Versão 0.23.1 — escolher o som do chamado (ou sem som)
+
+- **Conta › Sons do painel** (vale para cada aparelho): som do **pedido novo** e do **chamado da mesa**, entre Bip, Campainha, Sino, Ding-dong, Alerta forte ou **Sem som**, com o botão **Testar**, o **volume** e a opção de **tocar de novo a cada 30 segundos** enquanto o chamado não for atendido. Assim o caixa pode tocar e o tablet da cozinha ficar em silêncio.
+- Na faixa de chamados, o botão **🔔 Com som / 🔕 Sem som** silencia na hora, sem sair da tela. Sem som, o aviso continua na tela (faixa amarela e robô).
+
+## Versão 0.23.0 — chamar garçom, pedir a conta e vídeo dos produtos
+
+- **Tela da mesa pelo QR Code** ("Como podemos ajudar?"): logo e nome da loja, o número da mesa ou comanda e os botões **🔔 Chamar garçom** (ação principal), **🧾 Pedir a conta**, **📖 Ver o cardápio e pedir**, Instagram, Avaliar no Google e WhatsApp. Funciona também com etiqueta NFC: é o mesmo link do QR.
+- **Chamar garçom**: o cliente vê "🙋 Garçom a caminho!" e, quando a equipe atende, "✅ O garçom atendeu", sem recarregar. Tocar de novo não duplica o chamado.
+- **Pedir a conta**: mostra o que a mesa pediu pelo celular (desde a última conta, no máximo 8 horas) com o total, a forma de pagamento e **em quantas pessoas dividir** (com o valor de cada um).
+- **No painel** (Pedidos): faixa **🔔 Chamados das mesas** com a mesa, o tipo (garçom ou conta, com pagamento, divisão e total), há quanto tempo e o botão **Atender**. Chega na hora, com som, o robô falando e o aviso do Windows com o painel minimizado. Liga e desliga em Minha loja › Mesas e comandas.
+- Dentro do cardápio da mesa, o botão **🔔 Garçom** volta para a tela de atendimento.
+- **Vídeo do produto**: no Cardápio › Editar, **Enviar vídeo** (MP4, MOV do celular ou WebM, até 25 MB). Na vitrine, o produto ganha o selo ▶ e o vídeo é o primeiro da galeria: toca sozinho, sem som, com o botão do alto-falante. Servido em pedaços, para tocar também no iPhone.
+- **Instagram da loja** em Minha loja (aparece na tela da mesa).
+- Teste novo: `testes/t_chamado.py`.
+
+## Versão 0.22.0 — lojas de demonstração com fotos e o K'zinho na vitrine
+
+- **9 lojas de demonstração com fotos** (produtos, logo e capa): Pizzaria Bella Massa, Açaí da Praia, **Moda Bela Boutique** (roupas e calçados com cor e tamanho, a foto de cada cor e estoque por combinação: camisetas, vestidos, calça jeans, moletom, bermuda, tênis, sandália e bota), Chapa K Burguer, Espetinho do Zé, **Mercadinho Bom Preço** (vitrine Mercado), **Adega Gelada** (distribuidora de bebidas), **Sorveteria Polar** e **Restaurante Sabor da Casa** (pratos executivos e à la carte). Com preço De/Por, selos, avaliações com resposta da loja e "Mais pedidos" já funcionando.
+- As fotos são ilustrações desenhadas pelo próprio sistema (`python3 ferramentas/fotos_demo.py` recria todas em `web/assets/demo/`), com marcas fictícias. O lojista troca pelas fotos reais quando quiser.
+- **Servidor que já tem clientes**: `node servidor/semear.js --demos` inclui as lojas de exemplo que faltam e atualiza cardápio, fotos, logo, capa e vitrine das que já existem. Não mexe em loja de cliente (confere o endereço e o WhatsApp do exemplo).
+- **Novos segmentos com cardápio pronto**: Mercado, Distribuidora de bebidas, Sorveteria e Restaurante (Varejo usa o modelo do mercadinho). A loja nova já nasce com os produtos, as fotos de exemplo e o modelo de vitrine do segmento.
+- **K'zinho na vitrine**: o robô da K'INFOR flutua no canto da loja e conversa com o cliente. Ele se apresenta, avisa quando a loja está fechada (e se dá para agendar), comemora o cupom do link e o primeiro item na sacola, e lembra da sacola parada. Tocando nele, abre a ajuda: **procurar um produto** (busca com foto e preço), ver o que mais sai, ver a sacola, acompanhar o pedido, meus pontos, avaliações, **como faço o pedido** (passo a passo), falar com a loja no WhatsApp e esconder o K'zinho. O lojista liga e desliga em Minha loja › Vitrine.
+- A demonstração offline (`/demo/`) também mostra as fotos.
+- Teste novo: `testes/t_demos.py`.
+
+## Versão 0.21.0 — vitrine que vende mais: preço De/Por, Mais pedidos, cupom pelo link, avaliações e pontos
+
+- **Preço "De/Por" com a % de desconto**: no item, o campo *Preço "De" riscado* faz a vitrine mostrar ~~R$ 45,90~~ por R$ 39,90 e o selo **-13%** (na foto, nos cartões e na janela do produto). O servidor recusa "De" menor que o preço de agora.
+- **Selos no produto**: Novidade, Recomendado, Promoção, 🧊 Bebida gelada, 🌶️ Picante, 🌱 Vegano e **"👥 Serve N pessoas"**. Item pausado aparece como **Esgotado**.
+- **🔥 Mais pedidos**: carrossel montado sozinho pelas vendas dos últimos 30 dias, com **"🔥 O favorito!"** no primeiro. Liga e desliga em Minha loja › Vitrine.
+- **"+" rápido** nos cartões de Mais pedidos, Destaques e Salvos: produto sem escolhas vai direto para a sacola (e soma se tocar de novo); com tamanho ou adicionais, abre o produto.
+- **Cupom pelo link**: `…/loja/sua-loja?cupom=PRIMEIRO_PEDIDO` mostra a faixa "Cupom ativado" e o desconto já vem aplicado na sacola. Cupom vencido ou inexistente é avisado e ignorado.
+- **Faixas no topo**: aviso do lojista (ex.: "Entrega grátis hoje · Pix na entrega") e, com a loja fechada ou pausada, a faixa vermelha **"Loja fechada agora · abre às…"**, com o cardápio ainda à vista.
+- **Avaliações públicas**: o cliente dá nota ao **pedido** e, na entrega, também à **entrega**. A vitrine mostra a nota da loja no topo ("★ 4,6 · 320 avaliações") e abre a tela com a média, as barras de 5 a 1 estrela, as notas de pedido e entrega e os comentários com o nome abreviado. **A loja responde pelo painel** (Relatórios › Avaliações) e a resposta aparece embaixo do comentário. Dá para esconder as avaliações da vitrine.
+- **Fidelidade por pontos** (além do cartão de selos por pedido): 1 ponto a cada R$ X em produtos; ao juntar a meta, o próximo pedido ganha o desconto. Sem cadastro, pelo WhatsApp. O cliente vê no topo da vitrine, no Perfil e na sacola quantos pontos tem, **quanto falta** e quanto o pedido vai valer.
+- **Montagem da pizza**: aviso de como o preço é calculado (média, sabor mais caro ou soma), contador de sabores, **busca de sabor** quando há mais de 8 opções e **ingredientes de cada sabor** (novo campo na opção do grupo).
+- **Menu ☰ de categorias**, com a quantidade de itens, e botão fixo **"Dúvidas?" no WhatsApp** (pode desligar).
+- **App da loja**: cada vitrine tem o seu manifest (nome, cor e logo da loja). No Android aparece "Instale o app da loja" com um toque; no iPhone, a dica de "Adicionar à Tela de Início".
+- Teste novo: `testes/t_vitrine_vendas.py`.
+
+## Versão 0.20.0 — vitrine Clássico, último pedido por tipo e barra de aplicativo
+
+- **Vitrine Clássico** (4º modelo em Minha loja › Vitrine): cardápio só de texto, sem foto, com o nome em negrito, os ingredientes em maiúsculas e o preço à direita ("a partir de" quando tem tamanhos). Para pizzaria, esfiharia e lanchonete que não têm foto dos produtos.
+- **Último pedido por tipo** (Minha loja, com o horário automático): minutos antes de fechar para entrega e para retirada (ex.: fecha à meia-noite → entrega até 23:40, retirada até 23:50). A vitrine mostra os tempos e os limites ("Entrega ~45 min · pedidos até 23:40", "Retirada ~20 min · até 23:50") e o servidor recusa depois do limite, dizendo se ainda dá para retirar ou agendar. Funciona com horário que passa da meia-noite.
+- **Endereço da loja com link para o mapa** no topo da vitrine.
+- **Barra inferior de aplicativo** na loja: **Cardápio**, **Meus pedidos** (os pedidos feitos neste celular, com o status, **Acompanhar** e **Pedir de novo**, que refaz a sacola com o preço e a disponibilidade de hoje e avisa o que saiu do cardápio) e **Perfil** (nome, WhatsApp, CPF da nota e endereços usados, guardados só no celular, com a opção de apagar). Na sacola, os endereços salvos aparecem para escolher com um toque.
+
+## Versão 0.19.0 — modelos de visual à escolha do cliente
+
+- **Painel › Conta › Aparência**: o lojista escolhe, vendo a prévia de cada um, **as cores** (K'INFOR roxo, Grafite, Oceano ou Claro), **o menu** (no topo ou na lateral, no computador), **os botões** (padrão, redondos ou retos) e **o tamanho** (confortável ou compacto). Muda na hora e fica salvo na loja: o painel abre no mesmo visual em qualquer aparelho.
+- **Vitrine em 3 modelos** (Minha loja › Vitrine, com prévia): **Lista**, **Grade de fotos** e o novo **Mercado** (distribuidora, conveniência, mercadinho): busca de produtos no topo, categorias em bolinhas com foto, 3 produtos por linha no celular (5 no computador) e a quantidade de itens de cada seção.
+
+## Versão 0.18.0 — 2Kagenda: agendamento para barbearia, salão, estética e studios
+
+- **Novos segmentos**: Barbearia, Salão de beleza, Estética, Studio de tatuagem, Cílios e sobrancelhas, Manicure e pedicure. Essas lojas ganham a aba **Agenda** no painel (outras lojas também, se ligarem a agenda).
+- **Página do cliente** `/agenda/<loja>` em 4 visuais (escuro e dourado, rosé, preto e vermelho para tatuagem, claro com as cores da loja): serviços em cartões com ícone, preço e duração (vários de uma vez, a duração soma), **profissionais com foto, cargo, nota ★ e especialidades** e **portfólio** de trabalhos, "Qualquer profissional", faixa de datas (dias cheios apagados) e grade de horários (ocupados riscados). Depois de agendar: confirmação, **pôr na agenda do celular** (.ics), como chegar, cancelar ou remarcar (até X horas antes, regra da loja), falar com a loja e **avaliar** o atendimento.
+- **Sinal por Pix** (opcional, % do valor): QR Code com o valor e prazo para pagar; sem pagamento no prazo o horário volta a ficar livre; a loja confirma em "Sinal recebido".
+- **WhatsApp**: confirmação, aviso do sinal, **lembrete 24 h e 2 h antes**, cancelamento e pedido de avaliação. Com a API oficial saem sozinhos (modelo `agenda_aviso`, uma variável com o texto); sem ela, cada agendamento tem o botão com a mensagem pronta.
+- **Painel › Agenda**: dia por profissional (horário de cada um, bloqueios e cartões por status), sinais para conferir, **novo agendamento** (balcão, WhatsApp, telefone), **remarcar**, **bloquear horário** (almoço, curso, folga; de um profissional ou da loja toda), cadastro de **profissionais** (foto, especialidades, comissão, jornada com intervalo, portfólio de até 30 fotos) e de **serviços** (preço, duração, ícone, quem faz, retorno, se entra no sinal), **serviços de exemplo** por segmento, **comissões** do período (produção, % e valor, faltas e nota de cada profissional) e configuração (visual, títulos, grade de horários, antecedência, até quantos dias, sinal, prazo e regra de cancelamento).
+- Dois clientes nunca pegam o mesmo horário do mesmo profissional: a vaga é conferida de novo dentro da transação. Os horários são calculados no fuso da loja.
+- A vitrine da loja mostra **Agendar horário** quando a agenda está ligada.
+
+## Versão 0.17.1 — contatos da K'INFOR
+
+- Contatos corrigidos: **suporte (85) 98765-3651** (rodapé, "esqueceu a senha", aviso de erro, comprovantes e QR), **financeiro (85) 98590-9766** (mensalidade) e **vendas (85) 99677-8287** ("quer uma loja assim?" e "Quero uma loja" da página inicial); e-mail kinforsistema@gmail.com. O número (85) 99698-9287, que estava errado, saiu de todas as telas.
+
+## Versão 0.17.0 — rastreio ao vivo, vitrine em grade e puxar para atualizar
+
+- **Rastreio ao vivo da entrega**: o motoboy recebe no WhatsApp (junto com a entrega) o link `/e/…`, abre no celular, sem aplicativo, e toca em **Iniciar entrega**. O pedido passa para "saiu para entrega" e o celular dele envia a localização a cada ~8 segundos. O cliente vê, na tela de acompanhamento, o **robô K'INFOR na moto andando pela rota** até a casa, o tempo ("Chega em ~6 min"), a distância, "atualizado agora", a barra de progresso e o botão **Ver no mapa** (Google Maps na posição do motoboy). O motoboy tem **Abrir rota**, **Ligar** e **WhatsApp** do cliente e o botão **Entreguei**.
+  - Na sacola, o cliente pode tocar em **Usar minha localização**: com ela o tempo e a distância são calculados (linha reta × 1,3 e moto a 22 km/h). Sem ela, a moto anda pela previsão de entrega.
+  - O painel ganhou **Link do motoboy** no pedido (copiar, mandar no WhatsApp ou gerar outro se o link for parar com a pessoa errada).
+  - **Limite do navegador:** a localização só é enviada com a página do motoboy aberta e a tela ligada (pedimos para manter a tela ligada). O mapa da tela do cliente é ilustrado; a posição real abre no Google Maps.
+- **Acompanhamento animado** em cada etapa: lupa procurando no mapa (enviando para a loja), robô cozinhando com vapor (em preparo), robô acenando (pronto) e robô com o selo de entregue e confete (concluído).
+- **Vitrine em grade** (Minha loja › Vitrine): fotos grandes em 2 colunas (3 no computador), **coração no próprio cartão** (curte sem abrir o produto) e a **nota ★** de cada produto, tirada das avaliações dos pedidos. As abas de categoria mostram a foto ou o ícone do primeiro produto.
+- **Faixa de promoção** no topo da vitrine (título, texto menor e o produto ou a categoria que ela abre).
+- **Puxar para atualizar** no celular: o braço do robô K'INFOR desce, "pega" o cardápio e atualiza.
+
+## Versão 0.16.0 — curtir, comentar, enviar e compartilhar produtos
+
+- **Na janela do produto**, como no Instagram: **curtir** (coração; toque duplo na foto também curte), **comentar**, **compartilhar** (a janela de compartilhar do celular ou o link copiado), **enviar para um amigo** no WhatsApp com o link do produto e **salvar para depois**. Sem cadastro: o aparelho do cliente ganha um código aleatório que guarda as curtidas e os salvos.
+- Os cartões da vitrine mostram as curtidas e os comentários; a loja ganha a linha **"Salvos por você"** com o que o cliente guardou.
+- **Link do produto com prévia**: quem recebe o link vê a foto, o nome e o preço do produto (WhatsApp, Instagram, Facebook) e cai direto no produto.
+- **Comentários** com o nome do cliente; link, e-mail, @perfil e telefone são recusados (contra propaganda e golpe), com limite por aparelho. A loja pode **aprovar antes de aparecer**, **ocultar** e **responder** (a resposta aparece embaixo, com o nome da loja). O robô do painel avisa quando chega comentário.
+- **Painel › Relatórios › Curtidas e comentários**: visualizações, curtidas, salvos, compartilhados (por canal) e comentários do período, ranking dos produtos de que os clientes mais gostam, com pedidos e **conversão** (pedidos ÷ vezes que o produto foi aberto), e a moderação dos comentários. Liga e desliga ali mesmo (social, comentários, aprovação).
+- API pública: `GET /api/publico/lojas/:slug/social`, `POST .../itens/:item/curtir|salvar|evento|comentarios` e `GET .../itens/:item/comentarios`; painel: `GET /api/painel/social` e `PATCH /api/painel/comentarios/:id`.
+
 ## Versão 0.12.0 — PDV online
 
 - **Lançar pedido** (Painel › Pedidos): a própria vitrine em modo balcão, com tamanhos, meio a meio e adicionais. Para quem não tem o 2KPDV ou para o pedido que chega fora do cardápio digital.

@@ -54,7 +54,7 @@ const Impressao = (() => {
       <div class="cp-c">${dataHora(p.criado)}</div>
       ${p.previsao ? `<div class="cp-c"><b>Previsão: ${new Date(p.previsao).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b></div>` : ''}
       <div class="cp-c cp-inv">${p.tipo === 'entrega' ? 'ENTREGA' : p.tipo === 'mesa' ? esc(((p.mesa?.tipo === 'comanda' ? 'COMANDA ' : 'MESA ') + (p.mesa?.numero || '')).trim()) : 'RETIRADA NA LOJA'}</div>
-      ${p.origem && p.origem !== 'cardapio' ? `<div class="cp-c">Origem: ${esc({ balcao: 'Balcão', whatsapp: 'WhatsApp', telefone: 'Telefone', mesa: 'Mesa', outro: 'Outro' }[p.origem] || p.origem)}</div>` : ''}
+      ${p.origem && p.origem !== 'cardapio' ? `<div class="cp-c">Origem: ${esc({ balcao: 'Balcão', whatsapp: 'WhatsApp', telefone: 'Telefone', mesa: 'Mesa', totem: 'Totem', outro: 'Outro' }[p.origem] || p.origem)}</div>` : ''}
       ${p.agendado ? `<div class="cp-c cp-inv">AGENDADO: ${new Date(p.agendado).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>` : ''}
       <div class="cp-sep"></div>
       <div><b>Cliente:</b> ${esc(p.cliente)}</div>
@@ -118,7 +118,7 @@ const Impressao = (() => {
       ${F.produtos.map(x => linha(`${x.qtd}x ${esc(x.nome)}`, brl(x.total))).join('') || '<div>Nenhum</div>'}
       <div class="cp-sep"></div>
       <div class="cp-c"><b>POR ORIGEM</b></div>
-      ${Object.entries(F.porOrigem || {}).map(([o, v]) => linha(`${esc({ cardapio: 'Cardápio digital', balcao: 'Balcão', whatsapp: 'WhatsApp', telefone: 'Telefone', mesa: 'Mesa', outro: 'Outro' }[o] || o)} (${v.qtd})`, brl(v.total))).join('') || '<div>Nenhum</div>'}
+      ${Object.entries(F.porOrigem || {}).map(([o, v]) => linha(`${esc({ cardapio: 'Cardápio digital', balcao: 'Balcão', whatsapp: 'WhatsApp', telefone: 'Telefone', mesa: 'Mesa', totem: 'Totem', outro: 'Outro' }[o] || o)} (${v.qtd})`, brl(v.total))).join('') || '<div>Nenhum</div>'}
       <div class="cp-sep"></div>
       <div class="cp-c"><b>CANCELAMENTOS</b></div>
       ${F.cancelados.lista.map(x => `${linha(`#${x.numero} ${esc(x.cliente)}`, brl(x.total))}${x.motivo ? `<div class="cp-det">${esc(x.motivo)}</div>` : ''}`).join('') || '<div>Nenhum</div>'}

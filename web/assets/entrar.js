@@ -25,6 +25,5 @@
       if (e.tipo === 'uso') { KC.aviso(e.message, 5000); $('#senha').select(); } else KC.mostrarErro(e);
     }
   });
-  // Nesta tela, quem recebe o usuário é o Assistente K'Zinho (assets/kzinho.js,
-  // padrão da casa) — ele substitui a chamada simples do mascote (KC.mascote).
+  KC.mascote(['Oi! Entre com o e-mail e a senha que a K\'INFOR passou para você.']);
 })();

@@ -1,6 +1,6 @@
 {
   "name": "2kclick",
-  "version": "0.15.0",
+  "version": "0.32.0",
   "description": "2Kclick - catálogo e cardápio digital K'INFOR",
   "author": "Gleison Forte <gleison@kinfor.com.br>",
   "license": "UNLICENSED",
@@ -10,6 +10,6 @@
     "start": "node servidor/servidor.js",
     "admin": "node servidor/admin.js",
     "exemplos": "node servidor/semear.js",
-    "teste": "python3 testes/t_servidor.py && python3 testes/t_demo.py"
+    "teste": "node --no-warnings testes/t_extras.js && node testes/t_pdf.js && python3 testes/t_cashback.py && python3 testes/t_servidor.py && python3 testes/t_demo.py"
   }
 }

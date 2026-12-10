@@ -11,30 +11,38 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="2Kclick">
 <link rel="stylesheet" href="assets/kc.css">
-<link rel="stylesheet" href="assets/kzinho.css">
+<link rel="stylesheet" href="assets/painel-moderno.css">
 </head>
 <body>
 <header class="topo">
   <div id="marca"></div>
   <nav id="abas" aria-label="Seções do painel">
+    <button data-aba="visao">Visão geral</button>
     <button data-aba="pedidos" class="ativo">Pedidos</button>
+    <button data-aba="agenda">Agenda</button>
     <button data-aba="cardapio">Cardápio</button>
     <button data-aba="loja">Minha loja</button>
     <button data-aba="caixa">Caixa</button>
     <button data-aba="relatorios">Relatórios</button>
     <button data-aba="integracoes">Integrações</button>
     <button data-aba="conta">Conta</button>
+    <button type="button" data-instalar-app class="btn-instalar-app" title="Instalar no celular, tablet ou computador" hidden>📲 Instalar app</button>
   </nav>
 </header>
 <main class="painel" id="app"><p class="sub">Carregando…</p></main>
 <footer style="text-align:center;padding:10px 14px;font-size:12px;opacity:.75">© 2026 2kclick · Todos os direitos reservados</footer>
 <script src="assets/base.js"></script>
 <script src="assets/consultas.js"></script>
+<script src="assets/cores-botoes.js" defer></script>
+<script src="assets/instalar-app.js" defer></script>
 <script src="assets/qrcode.js"></script>
 <script src="assets/doc-ligacao.js"></script>
 <script src="assets/documentos.js"></script>
 <script src="assets/impressao.js"></script>
+<script src="assets/painel-agenda.js"></script>
+<script src="assets/painel-moderno.js"></script>
+<script src="assets/painel-visao.js"></script>
+<script src="assets/pdf.js"></script>
 <script src="assets/painel.js"></script>
-<script src="assets/kzinho.js"></script>
 </body>
 </html>

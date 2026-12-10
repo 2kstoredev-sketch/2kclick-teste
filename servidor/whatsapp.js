@@ -95,16 +95,18 @@ function criar(db, cfg = {}, ganchos = {}) {
   }
 
   // Aviso para o motoboy quando ele entra na rota do pedido: endereço, mapa, itens, valor e contato do cliente.
-  function avisarEntregador(loja, ped, entregador) {
+  function avisarEntregador(loja, ped, entregador, base = '') {
     const endereco = [ped.endereco, ped.bairro].filter(Boolean).join(' - ');
     const mapa = linkMapa(ped.endereco, ped.bairro, loja.cidade);
+    // Link do motoboy: ele toca em "Iniciar entrega" e o cliente acompanha a moto ao vivo. No modelo oficial vai junto do mapa.
+    const rastreio = base && ped.entregaToken ? `${base}/e/${ped.entregaToken}` : '';
     const itens = ped.itens.map(i => `${i.qtd}x ${i.nome}`).join(', ');
     const receber = `${brl(ped.total)} · ${ped.pagamento}`;
     const contato = telefoneBR(ped.whatsapp);
     const texto = `Nova entrega nº ${ped.numero} da ${loja.nome}\nCliente: ${ped.cliente} · ${contato}\nLigar: tel:+${numeroWa(ped.whatsapp)}\nWhatsApp do cliente: https://wa.me/${numeroWa(ped.whatsapp)}\n` +
-      `Endereço: ${endereco}\nMapa: ${mapa}\nItens: ${itens}\nReceber: ${receber}`;
+      `Endereço: ${endereco}\nMapa: ${mapa}\nItens: ${itens}\nReceber: ${receber}` + (rastreio ? `\nIniciar a entrega (o cliente acompanha ao vivo): ${rastreio}` : '');
     return enfileirar({ lojaId: loja.id, pedidoId: ped.id, para: 'entregador', numero: entregador.whatsapp, modelo: modelos.entrega,
-      parametros: [ped.numero, loja.nome, ped.cliente, `${contato} (WhatsApp: wa.me/${numeroWa(ped.whatsapp)})`, endereco, mapa, itens, receber], texto });
+      parametros: [ped.numero, loja.nome, ped.cliente, `${contato} (WhatsApp: wa.me/${numeroWa(ped.whatsapp)})`, endereco, rastreio ? `${mapa} · Iniciar entrega: ${rastreio}` : mapa, itens, receber], texto });
   }
 
   async function enviar(n) {
@@ -166,7 +168,9 @@ function criar(db, cfg = {}, ganchos = {}) {
     return porPedido;
   }
 
-  return { ativo, modelos, idioma, api, avisarCliente, avisarEntregador, processar, iniciar, avisosDe, enviar };
+  // Aviso que não é de pedido (agenda: confirmação, sinal, lembretes). Pela API oficial usa o modelo "agenda_aviso" (uma variável com o texto).
+  const enfileirarLivre = ({ lojaId, numero, modelo, parametros, texto }) => enfileirar({ lojaId, pedidoId: null, para: 'cliente', numero, modelo: cfg.modeloAgenda || modelo, parametros, texto });
+  return { ativo, modelos, idioma, api, avisarCliente, avisarEntregador, processar, iniciar, avisosDe, enviar, enfileirarLivre };
 }
 
 // Texto dos modelos para cadastrar e aprovar na Meta (WhatsApp Manager › Modelos de mensagem, categoria Utilidade, português do Brasil).

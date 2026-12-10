@@ -48,7 +48,7 @@ try:
         ok(len(m5["token"]) >= 20, "token do QR longo e aleatório")
         # Cliente abre o QR no celular
         cli = nav.new_context(viewport={"width": 400, "height": 860}, locale="pt-BR").new_page(); cli.on("pageerror", lambda e: erros.append(str(e)))
-        cli.goto(base + "/m/" + m5["token"]); cli.wait_for_selector(".item")
+        cli.goto(base + "/m/" + m5["token"]); cli.wait_for_selector("#mesaHub"); cli.click('[data-mh="cardapio"]'); cli.wait_for_selector(".item")
         ok("Mesa 5" in cli.inner_text(".faixa-mesa") and "10%" in cli.inner_text(".faixa-mesa"), "vitrine abre já na Mesa 5, avisando a taxa de serviço")
         zap = cli.locator(".ajuda-mesa .am-zap").get_attribute("href") or ""
         ok("wa.me/55" in zap and "Mesa%205" in zap and cli.locator(".zap-flutua").count() == 1, "contato da loja e ajuda pelo WhatsApp dizendo a mesa")
@@ -96,7 +96,7 @@ try:
         ok(pg.locator('[data-mslista="mesa"] .chip-mesa').count() == 12 and "Comanda 1" in pg.inner_text('[data-mslista="comanda"]'), "painel cria comandas pelo botão próprio e lista separado das mesas")
         if SAIDA: pg.locator("#cartaoMesas").screenshot(path=os.path.join(SAIDA, "mesa-5-painel.png"))
         cm = next(m for m in api.get(base + "/api/painel/mesas" + q).json() if m["tipo"] == "comanda" and m["numero"] == "7")
-        cli.goto(base + "/m/" + cm["token"]); cli.wait_for_selector(".item")
+        cli.goto(base + "/m/" + cm["token"]); cli.wait_for_selector("#mesaHub"); cli.click('[data-mh="cardapio"]'); cli.wait_for_selector(".item")
         ok("Comanda 7" in cli.inner_text(".faixa-mesa") and "Comanda%207" in (cli.locator(".ajuda-mesa .am-zap").get_attribute("href") or ""), "QR da comanda abre na Comanda 7, com ajuda pelo WhatsApp")
         pg.goto(base + f"/qr?loja=bella-massa&mesas=comanda&painel={bella['id']}"); pg.wait_for_selector(".placa")
         ok(pg.locator(".placa").count() == 10 and "COMANDA 1" in pg.inner_text(".placa >> nth=0") and "MESA" not in pg.inner_text("body") and pg.locator(".folha.c8").count() == 2, "placas só das comandas, 8 por folha (2 folhas)")

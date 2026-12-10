@@ -11,7 +11,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="2Kclick">
 <link rel="stylesheet" href="assets/kc.css">
-<link rel="stylesheet" href="assets/kzinho.css">
 <style>
 #splash{position:fixed;inset:0;z-index:999;background:#2a0032;display:grid;place-items:center;transition:opacity .6s ease;cursor:pointer}
 #splash.saindo{opacity:0;pointer-events:none}
@@ -38,13 +37,15 @@ s.addEventListener('click',fim);setTimeout(fim,2800);})();
       <label class="campo">E-mail<input id="email" type="email" autocomplete="username" required></label><br>
       <label class="campo">Senha<input id="senha" type="password" autocomplete="current-password" required></label><br>
       <button class="btn prim" style="width:100%" id="entrar">Entrar</button>
-      <p class="sub" style="font-size:13px;margin:14px 0 0">Esqueceu a senha? Peça uma nova ao suporte K'INFOR pelo WhatsApp (85) 99698-9287.</p>
+      <p class="sub" style="font-size:13px;margin:14px 0 0">Esqueceu a senha? Peça uma nova ao suporte K'INFOR pelo WhatsApp (85) 98765-3651.</p>
     </form>
+    <p style="text-align:center;margin:14px 0 0"><button type="button" class="btn" data-instalar-app hidden>📲 Instalar o 2Kclick no celular ou computador</button></p>
     <div id="propaganda" style="width:min(420px,100%)"></div>
   </div>
 </main>
 <script src="assets/base.js"></script>
+<script src="assets/cores-botoes.js" defer></script>
+<script src="assets/instalar-app.js" defer></script>
 <script src="assets/entrar.js"></script>
-<script src="assets/kzinho.js"></script>
 </body>
 </html>

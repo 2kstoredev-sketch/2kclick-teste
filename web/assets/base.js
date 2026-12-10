@@ -2,8 +2,9 @@
 // propaganda e suporte K'INFOR.
 'use strict';
 const KC = (() => {
-  const VERSAO = '0.15.0';
-  const SUPORTE = { whatsapp: '5585996989287', telefone: '(85) 99698-9287', horario: 'todos os dias, das 7h às 23h40', site: 'https://www.kinfor.com.br' };
+  const VERSAO = '0.32.0';
+  // Contatos da K'INFOR: suporte (técnico), financeiro (mensalidade e licença) e vendas (quem quer uma loja ou o sistema).
+  const SUPORTE = { whatsapp: '5585987653651', telefone: '(85) 98765-3651', financeiro: '(85) 98590-9766', financeiroZap: '5585985909766', vendas: '(85) 99677-8287', vendasZap: '5585996778287', email: 'kinforsistema@gmail.com', horario: 'todos os dias, das 7h às 23h40', site: 'https://www.kinfor.com.br' };
 
   const brl = c => (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -145,8 +146,13 @@ const KC = (() => {
     relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     busca: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
     baixar: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
-    coracao: '<path d="M12 20.5C7 16.5 3 13.3 3 9.3 3 6.4 5.2 4.5 7.7 4.5c1.7 0 3.4 1 4.3 2.4.9-1.4 2.6-2.4 4.3-2.4 2.5 0 4.7 1.9 4.7 4.8 0 4-4 7.2-9 11.2z"/>',
-    compartilhar: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/>'
+    pessoa: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+    cardapio: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/>',
+    coracao: '<path d="M12 20s-7.5-4.6-9.2-9.3C1.6 7.4 3.7 4.5 6.9 4.5c2 0 3.5 1.1 5.1 3 1.6-1.9 3.1-3 5.1-3 3.2 0 5.3 2.9 4.1 6.2C19.5 15.4 12 20 12 20z"/>',
+    balao: '<path d="M20.5 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.4A8.5 8.5 0 1 1 20.5 11.5z"/>',
+    repost: '<path d="M17 3.5 20 6.5 17 9.5"/><path d="M4 11.5V9.5a3 3 0 0 1 3-3h13"/><path d="M7 20.5 4 17.5 7 14.5"/><path d="M20 12.5v2a3 3 0 0 1-3 3H4"/>',
+    aviao: '<path d="M21 3 3 10.5l7 2.5 2.5 7L21 3z"/><path d="m10 13 4.5-4.5"/>',
+    salvar: '<path d="M6 3.5h12v17l-6-4.5-6 4.5v-17z"/>'
   };
   const icone = (n, cls = '') => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || IC.prato}</svg>`;
 
@@ -159,6 +165,27 @@ const KC = (() => {
       masc = localStorage.getItem('2kclick.mascote') || 'on';
     } catch { /* padrão */ }
     raiz.dataset.animacoes = anim; raiz.dataset.mascote = masc;
+    let v = {}; try { v = JSON.parse(localStorage.getItem('2kclick.visual') || '{}'); } catch { v = {}; }
+    // Sem escolha salva (instalação nova): abre no padrão K'INFOR Claro. Quem já escolheu um visual continua com o dele.
+    aplicarVisual(v);
+  }
+  // Modelos de visual do painel: cores (tema), menu no topo ou na lateral, formato dos botões e densidade.
+  const VISUAL = {
+    tema: [['kclaro', 'K\'INFOR Claro', 'Padrão K\'INFOR: claro, texto escuro, lê bem com luz forte'], ['espacial', 'K\'INFOR Espacial', 'A marca no escuro: preto espacial e roxo neon'], ['mosaico', 'K\'INFOR clássico', 'O roxo do Mosaico de antes'], ['grafite', 'Grafite', 'Escuro neutro, azul nos destaques'], ['oceano', 'Oceano', 'Azul-marinho'], ['claro', 'Claro', 'Fundo branco, para ambiente iluminado']],
+    layout: [['topo', 'Menu no topo', 'As abas em cima, como hoje'], ['lateral', 'Menu lateral', 'As abas numa coluna à esquerda (computador)']],
+    botoes: [['padrao', 'Botões padrão', 'Cantos levemente arredondados'], ['redondos', 'Botões redondos', 'Formato de pílula'], ['retos', 'Botões retos', 'Cantos retos, visual sóbrio']],
+    densidade: [['normal', 'Confortável', 'Mais espaço e letras maiores'], ['compacto', 'Compacto', 'Mais informação na tela']]
+  };
+  function aplicarVisual(v = {}) {
+    const raiz = document.documentElement;
+    for (const [k, ops] of Object.entries(VISUAL)) raiz.dataset[k] = ops.some(o => o[0] === v[k]) ? v[k] : ops[0][0];
+  }
+  function visual(v) {
+    const atual = Object.fromEntries(Object.keys(VISUAL).map(k => [k, document.documentElement.dataset[k]]));
+    if (!v) return atual;
+    const novo = { ...atual, ...v }; aplicarVisual(novo);
+    try { localStorage.setItem('2kclick.visual', JSON.stringify(novo)); } catch { /* sem armazenamento */ }
+    return novo;
   }
   function alternar(pref) {
     const raiz = document.documentElement, novo = raiz.dataset[pref] === 'on' ? 'off' : 'on';
@@ -190,10 +217,17 @@ const KC = (() => {
     <span>2Kclick ${VERSAO} · K'INFOR SISTEMA PDV · ${SUPORTE.telefone} · <a href="${SUPORTE.site}" target="_blank" rel="noopener">kinfor.com.br</a></span></footer>
     <div class="suporte">Suporte K'INFOR ${SUPORTE.horario} · <a href="https://wa.me/${SUPORTE.whatsapp}?text=${encodeURIComponent('Olá! Preciso de ajuda com o 2Kclick.')}" target="_blank" rel="noopener">Chamar no WhatsApp</a></div>`;
   // Rodapé discreto da loja do cliente final: propaganda gratuita em cada pedido.
-  const rodapeLoja = () => `<footer class="rodape-kinfor"><img src="assets/logo-rodape-loja.png" alt=""><span>Loja feita com <b>2Kclick</b> · <a href="${SUPORTE.site}" target="_blank" rel="noopener">K'INFOR Sistema PDV e Delivery</a> · quer uma loja assim? ${SUPORTE.telefone}</span></footer>`;
+  const rodapeLoja = () => `<footer class="rodape-kinfor"><img src="assets/logo-rodape-loja.png" alt=""><span>Loja feita com <b>2Kclick</b> · <a href="${SUPORTE.site}" target="_blank" rel="noopener">K'INFOR Sistema PDV e Delivery</a> · quer uma loja assim? <a href="https://wa.me/${SUPORTE.vendasZap}?text=${encodeURIComponent('Quero uma loja no 2Kclick')}" target="_blank" rel="noopener">${SUPORTE.vendas}</a></span></footer>`;
 
+  // Robô K'INFOR na moto de entrega (acompanhamento do pedido e página do motoboy). As rodas giram com a classe "anda".
+  const roda = (cx) => `<g class="roda" style="transform-origin:${cx}px 62px"><circle cx="${cx}" cy="62" r="12" fill="#1d1d29"/><circle cx="${cx}" cy="62" r="7" fill="#e7e7f0"/><path d="M${cx - 7} 62h14M${cx} 55v14M${cx - 5} 57l10 10M${cx + 5} 57l-10 10" stroke="#8a8d9c" stroke-width="1.2"/><circle cx="${cx}" cy="62" r="2" fill="#1d1d29"/></g>`;
+  const motoRobo = () => `<div class="moto-robo"><svg viewBox="0 0 124 80" aria-hidden="true"><g class="vento"><path d="M0 40h14M4 50h12M2 60h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".45"/></g>
+    <rect x="12" y="18" width="30" height="26" rx="5" fill="var(--cor1,#5b0fa0)"/><rect x="12" y="18" width="30" height="7" rx="3" fill="rgba(255,255,255,.25)"/><text x="27" y="38" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" font-family="Arial">2K</text>
+    <path d="M30 56c4-12 14-16 30-16h18l8 10c5 0 10 2 12 6H30z" fill="var(--cor2,#e91e8c)"/><path d="M52 40h24l6 8H50z" fill="#2b2b3a"/>
+    <path d="M86 50 96 60" stroke="#2b2b3a" stroke-width="4" stroke-linecap="round"/><path d="M84 28h10" stroke="#2b2b3a" stroke-width="4" stroke-linecap="round"/><path d="M88 28l-4 22" stroke="#2b2b3a" stroke-width="3"/>
+    <circle cx="101" cy="46" r="3.5" fill="#ffd200"/>${roda(28)}${roda(98)}</svg><img src="assets/mascote.png" alt=""></div>`;
   return { VERSAO, SUPORTE, brl, esc, param, $, $$, iniciais, hora, dataHora, minutos, reais, aviso, janela, copiar, ErroApi, mostrarErro, reportar,
-    api, tentar, icone, aparencia, alternar, mascote, marca, propaganda, rodape, rodapeLoja };
+    api, tentar, icone, aparencia, alternar, visual, VISUAL, mascote, marca, propaganda, rodape, rodapeLoja, motoRobo };
 })();
 
 // Reduz a foto no navegador antes de enviar (lado maior até "max" px, JPEG), para economizar internet do lojista e espaço.
@@ -242,7 +276,7 @@ KC.enviarFotos = (q = '', max = 10) => new Promise((ok, falha) => {
   };
   i.click();
 });
-// Registra o service worker para o painel poder ser instalado como app (tela inicial do celular).
-if ('serviceWorker' in navigator && !location.pathname.startsWith('/loja/')) {
+// Registra o service worker para o painel e a vitrine de cada loja poderem ser instalados como app (tela inicial do celular).
+if ('serviceWorker' in navigator && !location.pathname.startsWith('/m/')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }

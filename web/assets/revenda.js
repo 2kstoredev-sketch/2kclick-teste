@@ -4,7 +4,7 @@
   const { $, $$, brl, esc, icone } = KC;
   KC.aparencia();
   const app = $('#app');
-  $('#marca').innerHTML = KC.marca('Painel da revenda', 'revenda.html');
+  $('#marca').innerHTML = KC.marca('Painel da revenda', '/revenda');
   const STATUS = { implantacao: 'Em implantação', ativa: 'Ativa', suspensa: 'Suspensa', inadimplente: 'Inadimplente', cancelada: 'Cancelada' };
   const NIVEL = { sistema: 'Falha do sistema', uso: 'Engano de uso', tela: 'Falha na tela' };
   let aba = location.hash.slice(1) || 'lojas', dados = null, eu = null;
@@ -12,18 +12,6 @@
   const hoje = new Date().toISOString().slice(0, 10);
   const dataBR = d => d.split('-').reverse().join('/');
   const tamanho = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.ceil(b / 1024) + ' KB';
-  const METRICA_TXT = { produtos: 'produtos', pedidosHoje: 'pedidos de hoje', faturamentoMes: 'faturamento do mês' };
-  const valorUso = (chave, valor) => chave === 'faturamentoMes' ? brl(valor) : Number(valor || 0).toLocaleString('pt-BR');
-  const planoTxt = v => `${v.nome} · ${brl(v.mensal)}${v.limites ? ` · até ${valorUso('produtos', v.limites.produtos)} produtos, ${valorUso('pedidosHoje', v.limites.pedidosDia)} pedidos/dia e ${brl(v.limites.faturamentoMes)}/mês` : ''}`;
-  const seloAlerta = l => {
-    if (!l.alertaUpgrade || !l.metricas) return '';
-    const m = l.metricas[l.alertaUpgrade];
-    return ` · <span style="color:${m.nivel === 'limite' ? 'var(--erro)' : 'var(--aviso)'};font-weight:700">${m.nivel === 'limite' ? 'limite atingido' : 'perto do limite'}: ${METRICA_TXT[l.alertaUpgrade]} ${m.percentual}%</span>`;
-  };
-  const metricasLojaHtml = l => l.metricas ? `<div class="barras">${Object.entries(l.metricas).map(([chave, m]) => {
-    const cor = m.nivel === 'limite' ? 'var(--erro)' : m.nivel === 'atencao' ? 'var(--aviso)' : 'var(--ok)';
-    return `<div class="barra"><span>${esc(METRICA_TXT[chave])}</span><span style="display:block;height:10px;border-radius:6px;background:#22002a;overflow:hidden"><i style="display:block;height:100%;width:${m.percentual}%;background:${cor}"></i></span><b>${valorUso(chave, m.uso)} de ${valorUso(chave, m.limite)} · ${m.percentual}%</b></div>`;
-  }).join('')}</div>` : '';
 
   async function desenhar() {
     $$('#abas button').forEach(b => b.classList.toggle('ativo', b.dataset.aba === aba));
@@ -38,7 +26,7 @@
   let fixadas = guardado('fixadas', []), recentes = guardado('recentes', []);
   const usar = id => { recentes = [id, ...recentes.filter(x => x !== id)].slice(0, 8); guardar('recentes', recentes); };
   const FILTROS = [['todas', 'Todas'], ['fixadas', 'Fixadas'], ['recentes', 'Recentes'], ['ativa', 'Ativas'], ['implantacao', 'Em implantação'],
-    ['corrigir', 'Para corrigir'], ['upgrade', 'Perto do limite'], ['inadimplente', 'Inadimplentes'], ['suspensa', 'Suspensas'], ['cancelada', 'Canceladas']];
+    ['corrigir', 'Para corrigir'], ['inadimplente', 'Inadimplentes'], ['suspensa', 'Suspensas'], ['cancelada', 'Canceladas']];
   const quando = iso => { if (!iso) return 'sem pedidos'; const m = KC.minutos(iso); return m < 60 ? `último pedido há ${m} min` : m < 1440 ? `último pedido há ${Math.round(m / 60)} h` : `último pedido em ${KC.dataHora(iso).split(',')[0]}`; };
 
   async function telaLojas() {
@@ -46,11 +34,11 @@
     const ls = dados.lojas;
     const mrr = ls.filter(l => ['ativa', 'implantacao'].includes(l.status)).reduce((s, l) => s + dados.planos[l.plano].mensal, 0);
     const passa = (l, f) => f === 'todas' ? l.status !== 'cancelada' : f === 'fixadas' ? fixadas.includes(l.id) : f === 'recentes' ? recentes.includes(l.id)
-      : f === 'corrigir' ? l.problemas.length > 0 : f === 'upgrade' ? !!l.alertaUpgrade : l.status === f;
+      : f === 'corrigir' ? l.problemas.length > 0 : l.status === f;
     const texto = filtro.texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     let lista = ls.filter(l => passa(l, filtro.status) && (!texto || (l.nome + ' ' + l.segmento + ' ' + l.cidade + ' ' + l.id + ' ' + l.slug + ' ' + l.whatsapp).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(texto)));
     if (filtro.status === 'recentes') lista.sort((a, b) => recentes.indexOf(a.id) - recentes.indexOf(b.id));
-    else lista.sort((a, b) => (fixadas.includes(b.id) - fixadas.includes(a.id)) || (b.pedidosHoje - a.pedidosHoje) || ((b.usoMaximo || 0) - (a.usoMaximo || 0)) || a.nome.localeCompare(b.nome));
+    else lista.sort((a, b) => (fixadas.includes(b.id) - fixadas.includes(a.id)) || (b.pedidosHoje - a.pedidosHoje) || a.nome.localeCompare(b.nome));
     app.innerHTML = `
       <div class="linha"><div><h1 class="titulo">Lojas</h1><p class="sub" style="margin:0 0 14px">Toque na loja para ver as ações. Use a estrela para fixar no topo os clientes que você mais atende.</p></div>
         <span class="espaco"></span><button class="btn prim" id="nova">${icone('mais')} Nova loja</button></div>
@@ -58,8 +46,7 @@
         <div class="kpi"><span>Lojas ativas</span><b>${ls.filter(l => l.status === 'ativa').length}</b></div>
         <div class="kpi"><span>Pedidos hoje</span><b>${ls.reduce((s, l) => s + l.pedidosHoje, 0)}</b></div>
         <div class="kpi"><span>Receita mensal</span><b>${brl(mrr)}</b></div>
-        <div class="kpi"><span>Para corrigir</span><b>${ls.filter(l => l.problemas.length).length}</b></div>
-        <div class="kpi"><span>Perto do limite</span><b>${ls.filter(l => l.alertaUpgrade).length}</b></div></div>
+        <div class="kpi"><span>Para corrigir</span><b>${ls.filter(l => l.problemas.length).length}</b></div></div>
       <div class="busca-fixa">
         <input class="busca" id="busca" type="search" placeholder="Buscar loja por nome, número, cidade ou WhatsApp" value="${esc(filtro.texto)}" autocomplete="off">
         <div class="chips-filtro">${FILTROS.map(([k, n]) => { const q = ls.filter(l => passa(l, k)).length; return `<button class="chip-f ${filtro.status === k ? 'sel' : ''}" data-filtro="${k}">${n} <b>${q}</b></button>`; }).join('')}</div>
@@ -85,8 +72,7 @@
       <button class="estrela ${fix ? 'on' : ''}" data-fixar="${l.id}" aria-label="${fix ? 'Desafixar' : 'Fixar no topo'}">${fix ? '★' : '☆'}</button>
       <div class="logo" style="background:${esc(l.cor1)}">${l.logo ? `<img src="${esc(l.logo)}" alt="">` : esc(KC.iniciais(l.nome))}</div>
       <div class="info"><b>${esc(l.nome)}</b> <span class="num">#${l.id}</span>
-        <div class="meta">${l.pedidosHoje ? `<span style="color:var(--ok);font-weight:700">${l.pedidosHoje} pedido(s) hoje</span>` : esc(quando(l.ultimoPedido))} · ${l.aberta ? 'aberta' : 'fechada'}${l.problemas.length ? ` · <span style="color:var(--aviso)">${l.problemas.length} p/ corrigir</span>` : ''}</div>
-        <div class="meta">${valorUso('produtos', l.produtos)} produtos · ${brl(l.faturamentoMes || 0)} no mês${seloAlerta(l)}</div></div>
+        <div class="meta">${l.pedidosHoje ? `<span style="color:var(--ok);font-weight:700">${l.pedidosHoje} pedido(s) hoje</span>` : esc(quando(l.ultimoPedido))} · ${l.aberta ? 'aberta' : 'fechada'}${l.problemas.length ? ` · <span style="color:var(--aviso)">${l.problemas.length} p/ corrigir</span>` : ''}</div></div>
       <span class="etiqueta st-${esc(l.status)}">${STATUS[l.status]}</span>
       <span class="seta" aria-hidden="true">›</span></div>`;
   }
@@ -97,25 +83,17 @@
     usar(id);
     const plano = dados.planos[l.plano], vencido = l.vencimento < hoje;
     const msg = `Olá! Aqui é o suporte K'INFOR do 2Kclick, sobre a loja ${l.nome}.`;
-    const zapLoja = String(l.whatsapp).replace(/\D/g, '').length >= 10 ? '55' + String(l.whatsapp).replace(/\D/g, '') : '';
-    const metricaAlerta = l.alertaUpgrade && l.metricas ? l.metricas[l.alertaUpgrade] : null;
-    const msgUpgrade = metricaAlerta ? `Olá! A loja ${l.nome} no 2kclick está usando ${metricaAlerta.percentual}% do limite de ${METRICA_TXT[l.alertaUpgrade]} do plano ${plano.nome} (${valorUso(l.alertaUpgrade, metricaAlerta.uso)} de ${valorUso(l.alertaUpgrade, metricaAlerta.limite)}).` +
-      (l.proximoPlano ? ` O próximo plano é o ${l.proximoPlano.nome}, com até ${valorUso('produtos', l.proximoPlano.limites.produtos)} produtos, ${valorUso('pedidosHoje', l.proximoPlano.limites.pedidosDia)} pedidos por dia e ${brl(l.proximoPlano.limites.faturamentoMes)} por mês. Quer que eu te passe os detalhes do upgrade?` : '') : '';
     KC.janela(`<div class="linha" style="flex-wrap:nowrap"><div class="logo-g" style="background:${esc(l.cor1)}">${l.logo ? `<img src="${esc(l.logo)}" alt="">` : esc(KC.iniciais(l.nome))}</div>
         <div style="min-width:0"><h2 style="margin:0">${esc(l.nome)}</h2><div class="sub" style="margin:2px 0 0;font-size:13px">#${l.id} · ${esc(l.segmento)} · ${esc(l.cidade)}</div></div></div>
       <div class="linha" style="margin:12px 0;gap:6px"><span class="etiqueta st-${esc(l.status)}">${STATUS[l.status]}</span><span class="etiqueta">${esc(plano.nome)} · ${brl(plano.mensal)}</span>
         <span class="etiqueta ${vencido ? 'st-cancelada' : ''}">vence ${dataBR(l.vencimento)}</span><span class="etiqueta">${l.pedidosHoje} hoje · ${l.pedidos} no total</span></div>
       ${l.problemas.length ? `<div class="cartao" style="border-color:#8a6d1f;padding:10px 12px;margin-bottom:12px"><b style="color:var(--aviso)">Para corrigir</b><ul class="problemas">${l.problemas.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-      ${l.metricas ? `<div class="cartao" style="padding:12px;margin-bottom:12px;${l.alertaUpgrade ? 'border-color:var(--aviso)' : ''}"><b>Uso do plano ${esc(plano.nome)}</b>
-        <p class="sub" style="font-size:13px;margin:4px 0 10px">${l.pedidos} pedidos no total · ${brl(l.faturamentoMes || 0)} de faturamento no mês.${l.alertaUpgrade ? ` Alerta: ${esc(METRICA_TXT[l.alertaUpgrade])} em ${l.metricas[l.alertaUpgrade].percentual}% do limite.` : ''}</p>
-        ${metricasLojaHtml(l)}${l.proximoPlano ? `<p class="sub" style="font-size:13px;margin:10px 0 0">Próximo plano: <b>${esc(l.proximoPlano.nome)}</b> · ${brl(l.proximoPlano.mensal)}/mês · até ${valorUso('produtos', l.proximoPlano.limites.produtos)} produtos.</p>` : ''}</div>` : ''}
       <div class="acoes-grandes">
         <a class="acao-g" href="/loja/${esc(l.slug)}" target="_blank" rel="noopener">${icone('olho')}<span>Ver loja</span></a>
-        <a class="acao-g" href="/painel?loja=${l.id}#pedidos">${icone('painel')}<span>Pedidos</span></a>
-        <a class="acao-g" href="/painel?loja=${l.id}#cardapio">${icone('lapis')}<span>Cardápio</span></a>
-        <a class="acao-g" href="/painel?loja=${l.id}#loja">${icone('loja')}<span>Dados da loja</span></a>
+        <a class="acao-g" href="/painel.html?loja=${l.id}#pedidos">${icone('painel')}<span>Pedidos</span></a>
+        <a class="acao-g" href="/painel.html?loja=${l.id}#cardapio">${icone('lapis')}<span>Cardápio</span></a>
+        <a class="acao-g" href="/painel.html?loja=${l.id}#loja">${icone('loja')}<span>Dados da loja</span></a>
         <a class="acao-g" href="https://wa.me/${KC.esc(String(l.whatsapp).replace(/\D/g, '').length >= 10 ? '55' + String(l.whatsapp).replace(/\D/g, '') : '')}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${icone('zap')}<span>WhatsApp do lojista</span></a>
-        ${l.alertaUpgrade && zapLoja ? `<a class="acao-g" href="https://wa.me/${zapLoja}?text=${encodeURIComponent(msgUpgrade)}" target="_blank" rel="noopener">${icone('zap')}<span>Oferecer upgrade</span></a>` : ''}
         <button class="acao-g" data-acao="link">${icone('link')}<span>Link e QR Code</span></button>
         <button class="acao-g" data-acao="acesso">${icone('chave')}<span>Acesso${l.acesso ? '' : ' (criar)'}</span></button>
         <button class="acao-g" data-acao="status">${icone('escudo')}<span>Status e plano</span></button>
@@ -136,7 +114,7 @@
       const url = location.origin + '/loja/' + l.slug;
       KC.janela(`<h2>Link de ${esc(l.nome)}</h2><p class="sub">Mande no WhatsApp do cliente, coloque na bio do Instagram e imprima em QR Code para a mesa e o balcão.</p>
         <input class="busca" style="width:100%" readonly value="${esc(url)}"><p></p>
-        <div class="linha"><span class="espaco"></span><button class="btn" data-fechar>Fechar</button><a class="btn" href="/qr?loja=${esc(l.slug)}" target="_blank" rel="noopener">Imprimir QR Code</a><button class="btn prim" id="copiar">Copiar link</button></div>`, (j, fechar) => {
+        <div class="linha"><span class="espaco"></span><button class="btn" data-fechar>Fechar</button><a class="btn" href="/qr.html?loja=${esc(l.slug)}" target="_blank" rel="noopener">Imprimir QR Code</a><button class="btn prim" id="copiar">Copiar link</button></div>`, (j, fechar) => {
         $('#copiar', j).onclick = async () => { if (await KC.copiar(url, 'Link copiado.')) fechar(); };
       });
     }
@@ -161,7 +139,7 @@
       KC.janela(`<h2>${esc(l.nome)}</h2>
         <label class="campo">Status<select id="st">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === l.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <p class="sub" style="font-size:13px">Suspensa, Inadimplente ou Cancelada tira a loja do ar na hora. Na etapa seguinte isso virá do pagamento, pelo painel de chaves.</p>
-        <label class="campo">Plano<select id="pl">${Object.entries(dados.planos).map(([k, v]) => `<option value="${k}" ${k === l.plano ? 'selected' : ''}>${esc(planoTxt(v))}</option>`).join('')}</select></label><br>
+        <label class="campo">Plano<select id="pl">${Object.entries(dados.planos).map(([k, v]) => `<option value="${k}" ${k === l.plano ? 'selected' : ''}>${esc(v.nome)} · ${brl(v.mensal)}</option>`).join('')}</select></label><br>
         <label class="campo">Vencimento<input type="date" id="venc" value="${esc(l.vencimento)}"></label><br>
         <div class="linha"><span class="espaco"></span><button class="btn" data-fechar>Cancelar</button><button class="btn prim" id="ok">Salvar</button></div>`, (j, fechar) => {
         $('#ok', j).onclick = KC.tentar(async () => {
@@ -223,7 +201,7 @@
       <label class="campo">WhatsApp da loja (com DDD)<input id="zap" inputmode="tel" placeholder="(85) 9 9999-9999"></label><br>
       <label class="campo">Cidade<input id="cidade" maxlength="60" value="Fortaleza/CE"></label><br>
       <div class="linha"><label class="campo">Cor 1<input type="color" id="c1" value="#5b0fa0"></label><label class="campo">Cor 2<input type="color" id="c2" value="#ffb300"></label>
-      <label class="campo" style="flex:1">Plano<select id="pl">${Object.entries(dados.planos).map(([k, v]) => `<option value="${k}" ${k === 'delivery' ? 'selected' : ''}>${esc(planoTxt(v))}</option>`).join('')}</select></label></div><br>
+      <label class="campo" style="flex:1">Plano<select id="pl">${Object.entries(dados.planos).map(([k, v]) => `<option value="${k}" ${k === 'delivery' ? 'selected' : ''}>${esc(v.nome)} · ${brl(v.mensal)}</option>`).join('')}</select></label></div><br>
       <div class="linha"><span class="espaco"></span><button class="btn" data-fechar>Cancelar</button><button class="btn prim" id="criar">Criar loja</button></div>`, (j, fechar) => {
       $('#criar', j).onclick = KC.tentar(async () => {
         const r = await KC.api('POST', '/api/revenda/lojas', { nome: $('#nome', j).value, segmento: $('#seg', j).value, whatsapp: $('#zap', j).value,
@@ -242,7 +220,7 @@
     app.innerHTML = `<h1 class="titulo">Registro de erros</h1>
       <p class="sub"><b class="nivel-sistema">Falha do sistema</b> e <b class="nivel-tela">falha na tela</b> são para corrigir no programa: copie e mande para análise.
       <b class="nivel-uso">Engano de uso</b> mostra onde os usuários mais erram; a mensagem que eles viram já explica como corrigir.</p>
-      <div class="linha" style="margin-bottom:12px"><button class="btn peq" id="copiarTudo">Copiar todos</button><a class="btn peq" href="${todos ? 'revenda.html#erros' : 'revenda.html?todos=1#erros'}">${todos ? 'Só os não resolvidos' : 'Ver também os resolvidos'}</a></div>
+      <div class="linha" style="margin-bottom:12px"><button class="btn peq" id="copiarTudo">Copiar todos</button><a class="btn peq" href="${todos ? '/revenda#erros' : '/revenda?todos=1#erros'}">${todos ? 'Só os não resolvidos' : 'Ver também os resolvidos'}</a></div>
       ${erros.length ? `<div class="cartao" style="padding:0;overflow-x:auto"><table class="tabela"><thead><tr><th>Quando</th><th>Tipo</th><th>Mensagem</th><th>Vezes</th><th></th></tr></thead><tbody>
         ${erros.map(e => `<tr><td style="white-space:nowrap">${KC.dataHora(e.ultimo)}</td><td class="nivel-${esc(e.nivel)}" style="white-space:nowrap">${NIVEL[e.nivel]}</td>
           <td><b>${esc(e.mensagem)}</b><div class="sub" style="margin:2px 0 0;font-size:12px">${esc(e.origem)}${e.loja ? ' · ' + esc(e.loja) : ''}${e.usuario ? ' · ' + esc(e.usuario) : ''}</div>
@@ -318,7 +296,7 @@
   let robo;
   (async () => {
     try { eu = (await KC.api('GET', '/api/eu')).usuario; } catch (e) { KC.mostrarErro(e); return; }
-    if (eu.papel !== 'revenda') { location.href = 'painel.html'; return; }
+    if (eu.papel !== 'revenda') { location.href = '/painel'; return; }
     robo = KC.mascote(['Bem-vindo ao painel da revenda K\'INFOR!', 'Crie a loja, depois o acesso do lojista, e mande o link para o cliente.',
       'Em Erros você vê e copia tudo o que deu errado, com o código para corrigir.', 'Em Backups dá para fazer uma cópia do banco agora e baixar.']);
     desenhar();

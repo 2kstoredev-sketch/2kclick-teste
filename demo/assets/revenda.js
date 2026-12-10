@@ -10,7 +10,8 @@
   const filtro = { texto: '', status: 'todas' };
 
   const STATUS = { implantacao: 'Em implantação', ativa: 'Ativa', suspensa: 'Suspensa', inadimplente: 'Inadimplente', cancelada: 'Cancelada' };
-  const MODELOS = { Pizzaria: 'bella-massa', 'Açaiteria': 'acai-da-praia', 'Loja de roupas': 'moda-bela', Hamburgueria: 'chapa-k-burguer', Espetaria: 'espetinho-do-ze' };
+  const MODELOS = { Pizzaria: 'bella-massa', 'Açaiteria': 'acai-da-praia', 'Loja de roupas': 'moda-bela', Hamburgueria: 'chapa-k-burguer', Espetaria: 'espetinho-do-ze',
+    Mercado: 'mercadinho-bom-preco', 'Distribuidora de bebidas': 'adega-gelada', Sorveteria: 'sorveteria-polar', Restaurante: 'sabor-da-casa' };
   const hoje = new Date().toISOString().slice(0, 10);
   const dataBR = d => d.split('-').reverse().join('/');
 

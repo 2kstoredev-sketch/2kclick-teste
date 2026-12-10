@@ -35,7 +35,7 @@
     a.href = QR.png(soMesas && mesas[0] ? `${location.origin}/m/${mesas[0].token}` : endereco(), 1200); a.download = soMesas && mesas[0] ? `qrcode-${mesas[0].tipo}-${mesas[0].numero}.png` : `qrcode-${slug}.png`;
     document.body.append(a); a.click(); a.remove();
   };
-  $('#voltar').onclick = () => (history.length > 1 ? history.back() : location.assign('painel.html'));
+  $('#voltar').onclick = () => (history.length > 1 ? history.back() : location.assign('/painel'));
 
   (async () => {
     if (!slug) { $('#folha').innerHTML = '<p style="padding:20px">Informe a loja.</p>'; return; }

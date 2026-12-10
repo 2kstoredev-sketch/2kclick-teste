@@ -8,7 +8,7 @@
 // Nada aqui usa estilo embutido (style=""): só classes e atributos width/height, porque a 2Kcloud bloqueia estilo embutido (CSP).
 
 // ---------- ligação com o sistema que usa o arquivo ----------
-const KINFOR = {nome:"K'INFOR Sistema PDV e Delivery", tel:'(85) 98765-3651 | (85) 98590-9766', site:'www.kinfor.com.br', insta:'@kinforsistema', lema:'Tecnologia que impulsiona seu negócio!'};
+const KINFOR = {nome:"K'INFOR Sistema PDV e Delivery", tel:'Suporte (85) 98765-3651 | Financeiro (85) 98590-9766', site:'www.kinfor.com.br', insta:'@kinforsistema', lema:'Tecnologia que impulsiona seu negócio!'};
 const DOC = {
  prefs:() => ({}),                    // a 2kStore e a 2Kcloud trocam por suas preferências gravadas
  loja:() => ({}),                     // {nome, razao, cnpj, ie, endereco, cidade, uf, fone, logo}

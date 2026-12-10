@@ -14,8 +14,8 @@ const whatsapp = require('./whatsapp');
 const C = require('./cardapio');
 const F = require('./ferramentas');
 const I = require('./integracao');
-const P = require('./planos');
-const S = require('./curtidas');
+const Social = require('./social');
+const Agenda = require('./agenda');
 
 const RAIZ = path.join(__dirname, '..');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -101,10 +101,14 @@ function criarApp(db, opcoes = {}) {
       }
     }
   }
-  const relogio = setInterval(() => { conferirHorarios(); conferirPausas(); }, 30000);
+  // 2Kagenda: sinais vencidos liberam o horário e os lembretes (24 h e 2 h antes) entram na fila do WhatsApp.
+  let ultimaBase = opcoes.urlPublica || '';
+  const agenda = Agenda.criar(db, { wa, log, avisar: (lojaId, tipo, dados) => avisar(ouvintesLoja, lojaId, tipo, dados) });
+  const conferirAgenda = () => { try { agenda.lembretes(id => lojaPorId(id), ultimaBase); } catch (e) { log('agenda: ' + e.message); } };
+  const relogio = setInterval(() => { conferirHorarios(); conferirPausas(); conferirAgenda(); }, 30000);
   relogio.unref();
   // Endereço público usado nos links das mensagens (acompanhar pedido).
-  const baseDe = req => opcoes.urlPublica || `${https || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`;
+  const baseDe = req => (ultimaBase = opcoes.urlPublica || `${https || req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`);
   const entregadorDa = (lojaId, id) => db.prepare('SELECT * FROM entregadores WHERE id = ? AND loja_id = ?').get(Number(id), lojaId);
   // Pedido completo (com id interno) para montar as mensagens.
   const pedidoInterno = row => ({ ...bd.pedidoDeLinha(row), id: row.id });
@@ -219,51 +223,7 @@ function criarApp(db, opcoes = {}) {
   }
   const ultimoReajuste = lojaId => db.prepare('SELECT id, criado, descricao, qtd FROM reajustes WHERE loja_id = ? AND desfeito IS NULL AND criado > ? ORDER BY id DESC LIMIT 1')
     .get(lojaId, new Date(Date.now() - 48 * 3600000).toISOString()) || null;
-  // ---------- Planos, uso e convite de upgrade ----------
-  function planoCompleto(id) {
-    const plano = db.prepare('SELECT * FROM planos WHERE id = ?').get(id);
-    if (!plano) return null;
-    const proximoId = P.proximo(plano.id);
-    const proximo = proximoId ? db.prepare('SELECT * FROM planos WHERE id = ?').get(proximoId) : null;
-    return { ...plano, limites: P.limites(plano.id), proximo: proximo ? { ...proximo, limites: P.limites(proximo.id) } : null };
-  }
-  function partesLocais(iso, fuso) {
-    try {
-      const partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: fuso || 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
-        .formatToParts(new Date(iso)).filter(p => p.type !== 'literal').map(p => [p.type, p.value]));
-      return { dia: `${partes.year}-${partes.month}-${partes.day}`, mes: `${partes.year}-${partes.month}` };
-    } catch {
-      const d = new Date(iso);
-      return { dia: d.toISOString().slice(0, 10), mes: d.toISOString().slice(0, 7) };
-    }
-  }
-  function calcularUso(l, linhas) {
-    const fuso = R.configDa(l).fuso;
-    const agora = partesLocais(new Date().toISOString(), fuso);
-    let pedidosHoje = 0, faturamentoMes = 0;
-    for (const pedido of linhas) {
-      if (pedido.loja_id != null && Number(pedido.loja_id) !== Number(l.id)) continue;
-      const quando = partesLocais(pedido.criado, fuso);
-      if (quando.mes !== agora.mes) continue;
-      faturamentoMes += Number(pedido.total) || 0;
-      if (quando.dia === agora.dia) pedidosHoje++;
-    }
-    return { produtos: P.contarProdutos(l.categorias), pedidosHoje, faturamentoMes };
-  }
-  function usoDaLoja(l) {
-    const desde = new Date(Date.now() - 40 * 86400000).toISOString();
-    const linhas = db.prepare("SELECT criado, total FROM pedidos WHERE loja_id = ? AND status <> 'cancelado' AND criado >= ?").all(l.id, desde);
-    return calcularUso(l, linhas);
-  }
-  function usoComPlano(l, uso = usoDaLoja(l)) {
-    return { plano: planoCompleto(l.plano), ...P.resumir(l.plano, uso) };
-  }
-  function exigirVagaProdutos(l, novos = 1) {
-    const limite = P.limites(l.plano).produtos;
-    const atual = P.contarProdutos(l.categorias);
-    if (atual + novos > limite) R.falha(`O plano atual permite até ${limite} produtos. Você já tem ${atual}; os produtos atuais continuam vendendo. Faça upgrade para cadastrar mais.`, 409);
-  }
-  const respostaLoja = l => ({ ...l, config: R.configDa(l), formas: R.FORMAS, tiposPix: R.TIPOS_PIX, pausada: R.pausada(R.configDa(l)), ultimoReajuste: ultimoReajuste(l.id), horarioHoje: R.horarioTexto(l), abreAs: l.aberta ? '' : R.proximaAbertura(l), problemas: R.problemas(l), whatsappApi: wa.ativo, usoPlano: usoComPlano(l) });
+  const respostaLoja = l => ({ ...l, config: R.configDa(l), formas: R.FORMAS, tiposPix: R.TIPOS_PIX, pausada: R.pausada(R.configDa(l)), ultimoReajuste: ultimoReajuste(l.id), horarioHoje: R.horarioTexto(l), abreAs: l.aberta ? '' : R.proximaAbertura(l), problemas: R.problemas(l), whatsappApi: wa.ativo });
 
   // ---------- Rotas ----------
   const rotas = [];
@@ -303,27 +263,57 @@ function criarApp(db, opcoes = {}) {
 
   // Público: vitrine, cupom, pedido e acompanhamento
   rota('GET', '/api/publico/lojas/:slug', async (req, res, p) => {
-    const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404);
-    enviar(res, 200, R.lojaPublica(l));
+    const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404), pub = R.lojaPublica(l);
+    enviar(res, 200, pub.bloqueada ? pub : { ...pub, ...extrasVitrine(l) });
   });
-  // Curtidas da vitrine (camada social): contadores públicos e as curtidas deste visitante (?v=token anônimo).
-  rota('GET', '/api/publico/lojas/:slug/curtidas', async (req, res, p, url) => {
+  // Mais pedidos (últimos 30 dias, pela quantidade vendida) e a nota da loja. Guardado por 10 minutos para não pesar.
+  const cacheVitrine = new Map();
+  function extrasVitrine(l) {
+    const c = cacheVitrine.get(l.id);
+    if (c && c.ate > Date.now()) return c.dados;
+    const desde = new Date(Date.now() - 30 * 864e5).toISOString(), conta = {}, pedidosCom = {};
+    for (const r of db.prepare("SELECT itens FROM pedidos WHERE loja_id = ? AND criado >= ? AND status <> 'cancelado' ORDER BY criado DESC LIMIT 3000").all(l.id, desde)) {
+      let itens = []; try { itens = JSON.parse(r.itens); } catch { /* ignora */ }
+      const vistos = new Set();
+      for (const i of itens) { if (!i.id) continue; conta[i.id] = (conta[i.id] || 0) + (i.qtd || 1); if (!vistos.has(i.id)) { vistos.add(i.id); pedidosCom[i.id] = (pedidosCom[i.id] || 0) + 1; } }
+    }
+    const ativos = new Set(R.itensDe(l).filter(i => !i.oculto && !i.indisponivel).map(i => i.id));
+    const maisPedidos = Object.keys(conta).filter(id => ativos.has(id) && pedidosCom[id] >= 2).sort((a, b) => conta[b] - conta[a]).slice(0, 8);
+    const n = db.prepare('SELECT COUNT(nota) qtd, AVG(nota) media, COUNT(nota_entrega) qe, AVG(nota_entrega) me FROM pedidos WHERE loja_id = ? AND nota IS NOT NULL').get(l.id);
+    const arred = v => v == null ? null : Math.round(v * 10) / 10;
+    const dados = { maisPedidos, notaLoja: n.qtd ? { media: arred(n.media), qtd: n.qtd, entrega: n.qe ? arred(n.me) : null } : null };
+    cacheVitrine.set(l.id, { ate: Date.now() + 10 * 60000, dados });
+    return dados;
+  }
+  // Avaliações públicas da loja: nota do pedido e da entrega, comentário e a resposta da loja. Nome do cliente abreviado.
+  rota('GET', '/api/publico/lojas/:slug/avaliacoes', async (req, res, p, url) => {
+    if (limitar(req, 'avaliacoes', 60, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429);
     const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404);
-    const v = url.searchParams.get('v') || '';
-    enviar(res, 200, { ...S.contagem(db, l.id), minhas: S.minhas(db, l.id, /^[A-Za-z0-9_-]{16,80}$/.test(v) ? v : '') });
+    if (R.BLOQUEADA.includes(l.status) || !R.configDa(l).vitrine.avaliacoes) return enviar(res, 200, { ativo: false });
+    const pag = Math.max(0, Math.min(50, Number(url.searchParams.get('pagina')) || 0));
+    const r = db.prepare('SELECT COUNT(nota) qtd, AVG(nota) media, COUNT(nota_entrega) qe, AVG(nota_entrega) me FROM pedidos WHERE loja_id = ? AND nota IS NOT NULL').get(l.id);
+    const dist = Object.fromEntries([1, 2, 3, 4, 5].map(k => [k, 0]));
+    db.prepare('SELECT nota, COUNT(*) n FROM pedidos WHERE loja_id = ? AND nota IS NOT NULL GROUP BY nota').all(l.id).forEach(x => { dist[x.nota] = x.n; });
+    const abreviar = nome => { const ps = String(nome || 'Cliente').trim().split(/\s+/); return ps.length > 1 ? `${ps[0]} ${ps[ps.length - 1][0]}.` : ps[0]; };
+    const lista = db.prepare("SELECT cliente, nota, nota_entrega, comentario, resposta, avaliado, tipo FROM pedidos WHERE loja_id = ? AND nota IS NOT NULL AND (comentario <> '' OR resposta <> '') ORDER BY avaliado DESC LIMIT 20 OFFSET ?").all(l.id, pag * 20)
+      .map(x => ({ nome: abreviar(x.cliente), nota: x.nota, notaEntrega: x.nota_entrega, comentario: x.comentario, resposta: x.resposta, data: x.avaliado, tipo: x.tipo }));
+    const arred = v => v == null ? null : Math.round(v * 10) / 10;
+    enviar(res, 200, { ativo: true, resumo: { qtd: r.qtd, media: arred(r.media), entrega: r.qe ? arred(r.me) : null, distribuicao: dist }, lista, mais: lista.length === 20 });
   });
-  // Curtir ou descurtir a loja (produto '') ou um produto (id do item). Um toque desfaz.
-  rota('POST', '/api/publico/lojas/:slug/curtidas', async (req, res, p) => {
-    const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404);
-    if (R.lojaPublica(l).bloqueada) R.falha('Esta loja está fora do ar no momento.', 403);
-    if (limitar(req, 'curtida', 90, 10)) R.falha('Muitas curtidas seguidas deste aparelho. Espere alguns minutos.', 429);
-    const b = await lerCorpo(req);
-    const visitante = String(b.visitante || '');
-    if (!/^[A-Za-z0-9_-]{16,80}$/.test(visitante)) R.falha('Visitante inválido. Atualize a página e tente de novo.');
-    if (seg.excedeu('curtida-v|' + S.hashVisitante(visitante), 300, 3600000)) R.falha('Muitas curtidas seguidas. Espere um pouco e tente de novo.', 429);
-    const produto = String(b.produto || '');
-    if (produto && !l.categorias.some(c => c.itens.some(i => i.id === produto))) R.falha('Produto não encontrado nesta loja.', 404);
-    enviar(res, 200, S.alternar(db, l.id, produto, visitante));
+  // "Pedir de novo" (Meus pedidos): refaz a sacola de um pedido antigo com os preços e a disponibilidade de agora.
+  rota('POST', '/api/publico/lojas/:slug/repetir', async (req, res, p) => {
+    if (limitar(req, 'repetir', 60, 10)) R.falha('Muitas tentativas. Espere alguns minutos.', 429);
+    const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404), b = await lerCorpo(req), itens = [], faltando = [], usado = {};
+    for (const e of (Array.isArray(b.itens) ? b.itens : []).slice(0, 30)) {
+      try { const x = R.calcularLinha(l, e || {}, usado); itens.push({ escolha: e, nome: x.nome, qtd: x.qtd, total: x.total, detalhe: x.detalhe }); }
+      catch (er) { if (!(er instanceof R.ErroRegra)) throw er; faltando.push(String((e && e.nome) || 'um item')); }
+    }
+    enviar(res, 200, { itens, faltando });
+  });
+  // Entrega por raio: o cliente manda a localização e recebe a distância e a taxa (a conta de verdade é refeita no pedido).
+  rota('POST', '/api/publico/lojas/:slug/raio', async (req, res, p) => {
+    const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404), cfg = R.configDa(l), b = await lerCorpo(req);
+    const r = R.taxaPorRaio(cfg, b.lat, b.lng); enviar(res, 200, r);
   });
   rota('POST', '/api/publico/lojas/:slug/cupom', async (req, res, p) => {
     const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404);
@@ -333,14 +323,17 @@ function criarApp(db, opcoes = {}) {
     enviar(res, 200, c);
   });
   // Cria o pedido (vitrine do cliente e PDV online do lojista usam a mesma regra de preço).
-  function criarPedido(l, b, req, balcao, mesa = null) {
+  function criarPedido(l, b, req, balcao, mesa = null, totem = false) {
     const r = bd.transacao(db, () => {
-      const selos = mesa ? 0 : selosDe(l.id, R.digitos(b.whatsapp));
-      const { pedido, baixas, previsaoMin, agendado } = R.montarPedido(l, b, { selos, balcao, mesa });
+      const selos = mesa ? 0 : selosDe(l, R.digitos(b.whatsapp));
+      const cashback = mesa ? 0 : saldoCashback(l, R.digitos(b.whatsapp));
+      const { pedido, baixas, previsaoMin, agendado } = R.montarPedido(l, b, { selos, cashback, balcao, mesa, totem });
       // Aceite automático: o pedido já entra em preparo. Cliente "para revisar" nunca entra no aceite automático.
       if (R.configDa(l).aceiteAuto && !R.bloqueioDe(R.configDa(l), pedido.whatsapp)) pedido.status = 'preparo';
       // Mesa: o cliente está dentro da loja; por padrão o pedido já vai para a produção.
       if (mesa) pedido.status = R.configDa(l).autoatendimento.aceiteAuto ? 'preparo' : 'novo';
+      // Totem: pago no caixa ou no Pix (a equipe confere); "já vai para a produção" é opção da loja.
+      if (totem && R.configDa(l).totem.aceiteAuto) pedido.status = 'preparo';
       // PDV online: o lojista já está atendendo; "já entregue" é a venda de balcão paga e levada na hora.
       if (balcao) pedido.status = b.concluido ? 'entregue' : 'preparo';
       const numero = (db.prepare('SELECT MAX(numero) n FROM pedidos WHERE loja_id = ?').get(l.id).n || 1000) + 1;
@@ -350,6 +343,11 @@ function criarApp(db, opcoes = {}) {
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(l.id, numero, token, criado, pedido.status, pedido.cliente, pedido.whatsapp, pedido.tipo,
         pedido.bairro, pedido.endereco, pedido.pagamento, JSON.stringify(pedido.itens), pedido.subtotal, pedido.taxa, pedido.desconto, pedido.cupom, pedido.total, avisoWhatsapp ? 1 : 0, previsao,
         pedido.agendado, pedido.obs, pedido.cpf, pedido.fidelidade ? 1 : 0, pedido.origem, balcao ? (usuarioDa(req) || {}).email || '' : '', mesa ? mesa.tipo : '', mesa ? mesa.numero : '').lastInsertRowid);
+      if (pedido.cashbackUsado) db.prepare('UPDATE pedidos SET cashback_usado = ? WHERE id = ?').run(pedido.cashbackUsado, id);
+      // Entrega: o cliente pode marcar onde está (localização do celular) para o rastreio calcular distância e tempo.
+      const loc = b.local || {}, lat = Number(loc.lat), lng = Number(loc.lng);
+      if (pedido.tipo === 'entrega' && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng))
+        db.prepare('UPDATE pedidos SET destino = ? WHERE id = ?').run(JSON.stringify({ lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 }), id);
       if (baixas.length) {
         const cats = l.categorias;
         baixas.forEach(x => { const it = cats.flatMap(c => c.itens).find(i => i.id === x.id); it.variacoes.estoque[x.variacao] -= x.qtd; });
@@ -374,12 +372,79 @@ function criarApp(db, opcoes = {}) {
   rota('GET', '/api/publico/mesas/:token', async (req, res, p) => {
     if (limitar(req, 'mesa', 60, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429);
     const m = mesaDoToken(p.token); if (!m || !m.ativa) R.falha('Este QR Code não está mais valendo. Chame um atendente.', 404);
-    enviar(res, 200, { slug: m.slug, tipo: m.tipo, numero: m.numero });
+    enviar(res, 200, mesaPublica(m));
+  });
+  // Tela da mesa: chamados abertos (e os atendidos há pouco) e a conta da mesa desde a última conta paga (no máximo 8 horas).
+  function contaDaMesa(m) {
+    const ultima = db.prepare("SELECT MAX(atendido) u FROM chamados WHERE mesa_id = ? AND tipo = 'conta' AND atendido IS NOT NULL").get(m.id).u || '';
+    const desde = [ultima, new Date(Date.now() - 8 * 3600000).toISOString()].sort().pop();
+    const ps = db.prepare("SELECT numero, itens, subtotal, taxa, total, criado FROM pedidos WHERE loja_id = ? AND mesa_tipo = ? AND mesa_numero = ? AND status <> 'cancelado' AND criado > ? ORDER BY criado")
+      .all(m.loja_id, m.tipo, m.numero, desde);
+    const itens = ps.flatMap(x => JSON.parse(x.itens).map(i => ({ nome: i.nome, qtd: i.qtd, total: i.total, detalhe: i.detalhe || '' })));
+    return { pedidos: ps.length, itens, subtotal: ps.reduce((a, x) => a + x.subtotal, 0), taxa: ps.reduce((a, x) => a + x.taxa, 0), total: ps.reduce((a, x) => a + x.total, 0) };
+  }
+  function mesaPublica(m) {
+    const l = lojaPorId(m.loja_id), cfg = R.configDa(l);
+    const chamados = db.prepare("SELECT id, tipo, criado, atendido, pagamento, pessoas FROM chamados WHERE mesa_id = ? AND (atendido IS NULL OR atendido > ?) ORDER BY id DESC LIMIT 6")
+      .all(m.id, new Date(Date.now() - 15 * 60000).toISOString());
+    return { slug: m.slug, tipo: m.tipo, numero: m.numero, chamar: cfg.autoatendimento.chamar !== false, pedir: !!cfg.autoatendimento.ativo,
+      loja: { nome: l.nome, logo: l.logo || '', cor1: l.cor1, cor2: l.cor2, whatsapp: l.whatsapp, instagram: cfg.instagram || '', linkGoogle: cfg.linkGoogle || '', pagamentos: cfg.pagamentos },
+      chamados, conta: contaDaMesa(m) };
+  }
+  rota('POST', '/api/publico/mesas/:token/chamar', async (req, res, p) => {
+    if (limitar(req, 'chamar', 12, 10)) R.falha('Muitos chamados seguidos. Espere um pouco: a equipe já foi avisada.', 429);
+    const m = mesaDoToken(p.token); if (!m || !m.ativa) R.falha('Este QR Code não está mais valendo. Chame um atendente.', 404);
+    const l = lojaPorId(m.loja_id), b = await lerCorpo(req);
+    if (R.BLOQUEADA.includes(l.status)) R.falha('Esta loja está fora do ar no momento.', 403);
+    if (R.configDa(l).autoatendimento.chamar === false) R.falha('O chamado pelo celular está desligado nesta loja. Chame um atendente.', 403);
+    const tipo = b.tipo === 'conta' ? 'conta' : 'garcom';
+    // Mesmo pedido ainda aberto: não duplica (o cliente pode tocar várias vezes).
+    const aberto = db.prepare('SELECT id FROM chamados WHERE mesa_id = ? AND tipo = ? AND atendido IS NULL').get(m.id, tipo);
+    if (!aberto) {
+      const pagamento = tipo === 'conta' ? R.texto(b.pagamento, 30) : '', pessoas = tipo === 'conta' ? R.inteiro(b.pessoas ?? 1, 1, 30) ?? 1 : 1, obs = R.texto(b.obs, 140);
+      const id = Number(db.prepare('INSERT INTO chamados (loja_id, mesa_id, tipo, obs, pagamento, pessoas, criado) VALUES (?,?,?,?,?,?,?)').run(l.id, m.id, tipo, obs, pagamento, pessoas, new Date().toISOString()).lastInsertRowid);
+      avisar(ouvintesLoja, l.id, 'chamado', chamadoPainel(db.prepare('SELECT c.*, m.tipo AS mesa_tipo, m.numero AS mesa_numero FROM chamados c JOIN mesas m ON m.id = c.mesa_id WHERE c.id = ?').get(id)));
+    }
+    enviar(res, 201, mesaPublica(m));
+  });
+  const chamadoPainel = c => ({ id: c.id, tipo: c.tipo, mesa: { tipo: c.mesa_tipo, numero: c.mesa_numero }, obs: c.obs, pagamento: c.pagamento, pessoas: c.pessoas, criado: c.criado, atendido: c.atendido, atendidoPor: c.atendido_por });
+  rota('GET', '/api/painel/chamados', async (req, res, p, url) => {
+    const l = lojaDoPainel(req, url);
+    const lista = db.prepare(`SELECT c.*, m.tipo AS mesa_tipo, m.numero AS mesa_numero FROM chamados c JOIN mesas m ON m.id = c.mesa_id WHERE c.loja_id = ? AND (c.atendido IS NULL OR c.atendido > ?) ORDER BY c.atendido IS NOT NULL, c.id`)
+      .all(l.id, new Date(Date.now() - 3600000).toISOString());
+    enviar(res, 200, lista.map(c => { const x = chamadoPainel(c); if (c.tipo === 'conta' && !c.atendido) x.conta = contaDaMesa({ id: c.mesa_id, loja_id: l.id, tipo: c.mesa_tipo, numero: c.mesa_numero }); return x; }));
+  });
+  rota('POST', '/api/painel/chamados/:id/atender', async (req, res, p, url) => {
+    const l = lojaDoPainel(req, url);
+    const r = db.prepare('UPDATE chamados SET atendido = ?, atendido_por = ? WHERE id = ? AND loja_id = ? AND atendido IS NULL').run(new Date().toISOString(), (usuarioDa(req) || {}).email || '', Number(p.id), l.id);
+    if (!r.changes) R.falha('Esse chamado já foi atendido.', 409);
+    avisar(ouvintesLoja, l.id, 'chamadoAtendido', { id: Number(p.id) });
+    enviar(res, 200, { ok: true });
+  });
+  // Totem do balcão: o endereço /totem/<código> é conferido em cada pedido (link vazado: gere outro no painel).
+  const lojaDoTotem = token => { const t = String(token || ''); if (!/^[\w-]{16,40}$/.test(t)) return null;
+    const row = db.prepare("SELECT id FROM lojas WHERE json_extract(config, '$.totem.token') = ?").get(t); const l = row && lojaPorId(row.id);
+    return l && R.configDa(l).totem.ativo && R.configDa(l).totem.token === t ? l : null; };
+  const totemPublico = l => { const c = R.configDa(l), t = c.totem;
+    return { slug: l.slug, descanso: t.descanso, consumo: t.consumo, sugestao: t.sugestao, pix: t.pix && !!c.pix.chave, caixa: t.caixa, imprimir: t.imprimir, mensagem: t.mensagem, temPin: !!t.pin }; };
+  rota('GET', '/api/publico/totem/:token', async (req, res, p) => {
+    const l = lojaDoTotem(p.token) || R.falha('Este totem foi desligado ou o link mudou. Peça ao responsável para abrir o link novo do painel.', 404);
+    enviar(res, 200, totemPublico(l));
+  });
+  // Sair do modo totem (ou recarregar o cardápio): só com o PIN que a loja cadastrou.
+  rota('POST', '/api/publico/totem/:token/pin', async (req, res, p) => {
+    if (limitar(req, 'totem-pin', 8, 10)) R.falha('Muitas tentativas de PIN. Espere 10 minutos.', 429);
+    const l = lojaDoTotem(p.token) || R.falha('Totem não encontrado.', 404), b = await lerCorpo(req), pin = R.configDa(l).totem.pin;
+    if (pin && R.digitos(b.pin) !== pin) R.falha('PIN incorreto.', 403);
+    enviar(res, 200, { ok: true });
   });
   rota('POST', '/api/publico/lojas/:slug/pedidos', async (req, res, p) => {
-    if (limitar(req, 'pedido', 12, 10)) R.falha('Muitos pedidos seguidos deste aparelho. Espere alguns minutos ou fale com a loja pelo WhatsApp.', 429);
     const b = await lerCorpo(req), l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404);
-    const ped = criarPedido(l, b, req, false, b.mesaToken ? mesaValida(l, b.mesaToken) : null);
+    // O totem é um aparelho só fazendo muitos pedidos seguidos: tem limite próprio, bem maior.
+    const totem = b.totemToken ? lojaDoTotem(b.totemToken) : null;
+    if (b.totemToken && (!totem || totem.id !== l.id)) R.falha('Este totem foi desligado ou o link mudou. Chame um atendente.', 403);
+    if (totem ? limitar(req, 'totem', 240, 10) : limitar(req, 'pedido', 12, 10)) R.falha('Muitos pedidos seguidos deste aparelho. Espere alguns minutos ou fale com a loja pelo WhatsApp.', 429);
+    const ped = criarPedido(l, b, req, false, !totem && b.mesaToken ? mesaValida(l, b.mesaToken) : null, !!totem);
     enviar(res, 201, { numero: ped.numero, token: ped.token, total: ped.total });
   });
   // PDV online: o lojista lança o pedido que chegou pelo balcão, WhatsApp ou telefone (entra no caixa e nos relatórios).
@@ -388,17 +453,33 @@ function criarApp(db, opcoes = {}) {
     const ped = criarPedido(l, b, req, true);
     enviar(res, 201, pedidosDa(l.id, 1, ped.numero)[0]);
   });
-  // Pedidos concluídos do cliente desde o último prêmio da fidelidade.
-  function selosDe(lojaId, whatsapp) {
+  // Cashback: o que o cliente ganhou nos pedidos concluídos menos o que já usou nos pedidos que não foram cancelados.
+  function saldoCashback(l, whatsapp) {
+    if (!whatsapp || !R.configDa(l).cashback.ativo) return 0;
+    const r = db.prepare("SELECT COALESCE(SUM(CASE WHEN status = 'entregue' THEN cashback_ganho ELSE 0 END), 0) g, COALESCE(SUM(CASE WHEN status <> 'cancelado' THEN cashback_usado ELSE 0 END), 0) u FROM pedidos WHERE loja_id = ? AND whatsapp = ?").get(l.id, whatsapp);
+    return Math.max(0, r.g - r.u);
+  }
+  rota('GET', '/api/publico/lojas/:slug/cashback', async (req, res, p, url) => {
+    if (limitar(req, 'cashback', 30, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429);
+    const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404), cfg = R.configDa(l);
+    if (!cfg.cashback.ativo) return enviar(res, 200, { ativo: false });
+    enviar(res, 200, { ativo: true, saldo: saldoCashback(l, R.digitos(url.searchParams.get('whatsapp'))), pct: cfg.cashback.pct, maxUso: cfg.cashback.maxUso });
+  });
+  // Fidelidade do cliente desde o último prêmio: pedidos concluídos ou, no modo pontos, os pontos somados desses pedidos.
+  function selosDe(l, whatsapp) {
     if (!whatsapp) return 0;
-    const ultimo = db.prepare("SELECT MAX(criado) u FROM pedidos WHERE loja_id = ? AND whatsapp = ? AND fidelidade = 1 AND status <> 'cancelado'").get(lojaId, whatsapp).u || '';
-    return db.prepare("SELECT COUNT(*) n FROM pedidos WHERE loja_id = ? AND whatsapp = ? AND status = 'entregue' AND criado > ?").get(lojaId, whatsapp, ultimo).n;
+    const cfg = R.configDa(l);
+    const ultimo = db.prepare("SELECT MAX(criado) u FROM pedidos WHERE loja_id = ? AND whatsapp = ? AND fidelidade = 1 AND status <> 'cancelado'").get(l.id, whatsapp).u || '';
+    if (cfg.fidelidade.modo === 'pontos') return db.prepare("SELECT subtotal FROM pedidos WHERE loja_id = ? AND whatsapp = ? AND status = 'entregue' AND criado > ?").all(l.id, whatsapp, ultimo)
+      .reduce((s, x) => s + R.pontosDoPedido(cfg, x.subtotal), 0);
+    return db.prepare("SELECT COUNT(*) n FROM pedidos WHERE loja_id = ? AND whatsapp = ? AND status = 'entregue' AND criado > ?").get(l.id, whatsapp, ultimo).n;
   }
   function pedidoPublico(token) {
     const row = db.prepare('SELECT p.*, l.slug, l.nome AS loja_nome, l.whatsapp AS loja_zap, l.cor1, l.cor2, l.cidade, l.config AS loja_config, e.nome AS entregador FROM pedidos p JOIN lojas l ON l.id = p.loja_id LEFT JOIN entregadores e ON e.id = p.entregador_id WHERE p.token = ?').get(token);
     if (!row) R.falha('Pedido não encontrado.', 404);
     const ped = bd.pedidoDeLinha(row), cfg = R.configDa({ config: JSON.parse(row.loja_config || '{}') });
-    delete ped.whatsapp; delete ped.entregadorId; delete ped.cpf;
+    delete ped.whatsapp; delete ped.entregadorId; delete ped.cpf; delete ped.entregaToken; delete ped.destino;
+    ped.rastreio = rastreioPublico(row); ped.temDestino = !!row.destino;
     ped.entregador = row.entregador ? row.entregador.split(' ')[0] : null;
     return { ...ped, loja: { autoatendimento: R.configDa({ config: JSON.parse(row.loja_config || '{}') }).autoatendimento.entregaNaMesa, slug: row.slug, nome: row.loja_nome, whatsapp: row.loja_zap, cor1: row.cor1, cor2: row.cor2, cidade: row.cidade, endereco: cfg.endereco,
       pix: ped.pagamento.startsWith('Pix') && cfg.pix.chave ? cfg.pix : null, linkGoogle: ped.nota >= 4 ? cfg.linkGoogle : '' } };
@@ -407,20 +488,168 @@ function criarApp(db, opcoes = {}) {
     if (limitar(req, 'selos', 30, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429);
     const l = lojaPorSlug(p.slug) || R.falha('Loja não encontrada.', 404), cfg = R.configDa(l);
     if (!cfg.fidelidade.ativo) return enviar(res, 200, { ativo: false });
-    enviar(res, 200, { ativo: true, selos: selosDe(l.id, R.digitos(url.searchParams.get('whatsapp'))), meta: cfg.fidelidade.pedidos, pct: cfg.fidelidade.pct });
+    const f = cfg.fidelidade;
+    enviar(res, 200, { ativo: true, modo: f.modo, selos: selosDe(l, R.digitos(url.searchParams.get('whatsapp'))), meta: R.metaFidelidade(cfg), pct: f.pct, ...(f.modo === 'pontos' ? { cada: f.cada } : {}) });
   });
   // Avaliação do cliente depois de concluído (uma vez por pedido).
   rota('POST', '/api/publico/pedidos/:token/avaliacao', async (req, res, p) => {
     if (limitar(req, 'avaliacao', 10, 10)) R.falha('Muitas avaliações seguidas. Espere alguns minutos.', 429);
-    const b = await lerCorpo(req), row = db.prepare('SELECT id, loja_id, status, avaliado FROM pedidos WHERE token = ?').get(p.token) || R.falha('Pedido não encontrado.', 404);
+    const b = await lerCorpo(req), row = db.prepare('SELECT id, loja_id, status, avaliado, tipo FROM pedidos WHERE token = ?').get(p.token) || R.falha('Pedido não encontrado.', 404);
     if (row.status !== 'entregue') R.falha('Dá para avaliar depois que o pedido for concluído.');
     if (row.avaliado) R.falha('Este pedido já foi avaliado. Obrigado!');
     const nota = R.inteiro(b.nota, 1, 5) ?? R.falha('Escolha de 1 a 5 estrelas.');
-    db.prepare('UPDATE pedidos SET nota = ?, comentario = ?, avaliado = ? WHERE id = ?').run(nota, R.texto(b.comentario, 300), new Date().toISOString(), row.id);
+    // Nota da entrega: só em pedido de entrega e é opcional.
+    const notaEntrega = row.tipo === 'entrega' && b.notaEntrega ? R.inteiro(b.notaEntrega, 1, 5) ?? R.falha('Nota da entrega: de 1 a 5 estrelas.') : null;
+    db.prepare('UPDATE pedidos SET nota = ?, nota_entrega = ?, comentario = ?, avaliado = ? WHERE id = ?').run(nota, notaEntrega, R.texto(b.comentario, 300), new Date().toISOString(), row.id);
+    cacheVitrine.delete(row.loja_id);
     avisar(ouvintesLoja, row.loja_id, 'avaliacao', { nota });
     pedidoMudou(row.id, 'pedido.avaliado', baseDe(req));
     enviar(res, 200, pedidoPublico(p.token));
   });
+  // Social da vitrine: curtir, salvar, comentar, enviar e compartilhar (sem cadastro; o aparelho tem um código aleatório).
+  const social = Social.criar(db);
+  const lojaSocial = slug => { const l = lojaPorSlug(slug) || R.falha('Loja não encontrada.', 404); if (R.BLOQUEADA.includes(l.status)) R.falha('Loja fora do ar.', 403); return l; };
+  rota('GET', '/api/publico/lojas/:slug/social', async (req, res, p, url) => {
+    if (limitar(req, 'social-ver', 120, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429);
+    const l = lojaSocial(p.slug), itens = social.contagens(l, url.searchParams.get('cliente'));
+    // Com o social desligado vão só as notas dos produtos (avaliações dos pedidos).
+    enviar(res, 200, R.configDa(l).social.ativo ? { ativo: true, itens } : { ativo: false, itens: Object.fromEntries(Object.entries(itens).filter(([, x]) => x.nota).map(([k, x]) => [k, { nota: x.nota, notas: x.notas }])) });
+  });
+  for (const [acao, tipo] of [['curtir', 'curtida'], ['salvar', 'salvo']]) rota('POST', `/api/publico/lojas/:slug/itens/:item/${acao}`, async (req, res, p) => {
+    if (limitar(req, 'social-reagir', 120, 10)) R.falha('Muitas curtidas seguidas. Espere alguns minutos.', 429);
+    const l = lojaSocial(p.slug), r = social.reagir(l, p.item, await lerCorpo(req), tipo);
+    if (tipo === 'curtida' && r.marcado) avisar(ouvintesLoja, l.id, 'social', { tipo: 'curtida', item: r.item });
+    enviar(res, 200, r);
+  });
+  rota('POST', '/api/publico/lojas/:slug/itens/:item/evento', async (req, res, p) => {
+    if (limitar(req, 'social-evento', 240, 10)) return enviar(res, 200, { ok: true }); // contagem: acima do limite, só ignora
+    enviar(res, 200, social.evento(lojaSocial(p.slug), p.item, await lerCorpo(req)));
+  });
+  rota('GET', '/api/publico/lojas/:slug/itens/:item/comentarios', async (req, res, p, url) => {
+    if (limitar(req, 'social-ver', 120, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429);
+    enviar(res, 200, social.comentarios(lojaSocial(p.slug), p.item, url.searchParams.get('cliente')));
+  });
+  rota('POST', '/api/publico/lojas/:slug/itens/:item/comentarios', async (req, res, p) => {
+    if (limitar(req, 'social-comentar', 10, 10)) R.falha('Muitos comentários seguidos. Espere alguns minutos.', 429);
+    const l = lojaSocial(p.slug), r = social.comentar(l, p.item, await lerCorpo(req));
+    avisar(ouvintesLoja, l.id, 'social', { tipo: 'comentario', item: r.item, itemNome: r.itemNome, situacao: r.situacao, nome: r.comentario.nome });
+    log(`comentário ${r.situacao} em ${r.itemNome} (loja ${l.slug})`);
+    enviar(res, 201, r);
+  });
+  rota('GET', '/api/painel/social', async (req, res, p, url) => { const l = lojaDoPainel(req, url), [de, ate] = periodo(url, 366); enviar(res, 200, social.painel(l, de, ate)); });
+  rota('PATCH', '/api/painel/comentarios/:id', async (req, res, p, url) => enviar(res, 200, social.moderar(lojaDoPainel(req, url), p.id, await lerCorpo(req))));
+  // ---------- Rastreio ao vivo (link do motoboy) ----------
+  // Distância em linha reta × 1,3 (as ruas não são retas) e moto a 22 km/h na cidade, contando sinal e trânsito.
+  const kmEntre = (a, b) => { const r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng), h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2; return 2 * 6371 * Math.asin(Math.sqrt(h)) * 1.3; };
+  function rastreioPublico(row) {
+    if (row.status !== 'saiu' || row.tipo !== 'entrega') return null;
+    const r = row.rastreio ? JSON.parse(row.rastreio) : null, dest = row.destino ? JSON.parse(row.destino) : null;
+    if (!r || !r.atual) return { aguardando: true };
+    const km = dest ? kmEntre(r.atual, dest) : null, kmIni = dest && r.inicio ? kmEntre(r.inicio, dest) : null;
+    const chegou = km !== null && km < 0.12;
+    return { lat: r.atual.lat, lng: r.atual.lng, em: r.atual.em, inicioEm: r.inicio ? r.inicio.em : r.atual.em, km: km === null ? null : Math.round(km * 10) / 10,
+      minutos: km === null ? null : chegou ? 0 : Math.max(1, Math.round(km / 22 * 60)), progresso: km === null || !kmIni ? null : chegou ? 1 : Math.max(0, Math.min(0.97, 1 - km / kmIni)), chegou };
+  }
+  function garantirTokenEntrega(id) {
+    const r = db.prepare('SELECT entrega_token FROM pedidos WHERE id = ?').get(id);
+    if (r && !r.entrega_token) db.prepare('UPDATE pedidos SET entrega_token = ? WHERE id = ?').run(seg.token(18), id);
+  }
+  const pedidoDoMotoboy = token => db.prepare('SELECT p.*, e.nome AS entregador FROM pedidos p LEFT JOIN entregadores e ON e.id = p.entregador_id WHERE p.entrega_token = ?').get(String(token || '')) || R.falha('Link de entrega não encontrado ou trocado. Peça um novo à loja.', 404);
+  function entregaPublica(row) {
+    const l = lojaPorId(row.loja_id), ped = bd.pedidoDeLinha(row);
+    return { numero: ped.numero, status: ped.status, cliente: ped.cliente, whatsapp: ped.whatsapp, endereco: ped.endereco, bairro: ped.bairro, cidade: l.cidade, destino: ped.destino,
+      itens: ped.itens.map(i => ({ qtd: i.qtd, nome: i.nome, detalhe: i.detalhe || '' })), total: ped.total, pagamento: ped.pagamento, obs: ped.obs, entregador: row.entregador || '',
+      rastreando: !!(row.rastreio && JSON.parse(row.rastreio).atual) && ped.status === 'saiu', loja: { nome: l.nome, cor1: l.cor1, cor2: l.cor2, whatsapp: l.whatsapp, logo: l.logo || '' } };
+  }
+  rota('GET', '/api/publico/entrega/:token', async (req, res, p) => {
+    if (limitar(req, 'entrega-ver', 120, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429);
+    enviar(res, 200, entregaPublica(pedidoDoMotoboy(p.token)));
+  });
+  // Motoboy toca em "Iniciar entrega": o pedido passa para "saiu para entrega" (o cliente é avisado como no painel).
+  rota('POST', '/api/publico/entrega/:token/iniciar', async (req, res, p) => {
+    if (limitar(req, 'entrega-acao', 30, 10)) R.falha('Muitas tentativas. Espere alguns minutos.', 429);
+    const row = pedidoDoMotoboy(p.token), l = lojaPorId(row.loja_id);
+    if (row.status === 'preparo' || row.status === 'pronto') mudarStatus(l, row.numero, { status: 'saiu' }, req);
+    else if (row.status !== 'saiu') R.falha(row.status === 'novo' ? 'A loja ainda não aceitou este pedido.' : 'Este pedido já foi encerrado.', 409);
+    enviar(res, 200, entregaPublica(pedidoDoMotoboy(p.token)));
+  });
+  rota('POST', '/api/publico/entrega/:token/posicao', async (req, res, p) => {
+    if (limitar(req, 'entrega-pos', 400, 10)) return enviar(res, 200, { ok: true, ignorado: true });
+    const row = pedidoDoMotoboy(p.token), b = await lerCorpo(req), lat = Number(b.lat), lng = Number(b.lng), prec = Number(b.precisao) || 0;
+    if (row.status !== 'saiu') R.falha('A entrega não está em andamento.', 409);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || (!lat && !lng)) R.falha('Localização inválida.');
+    if (prec > 3000) return enviar(res, 200, { ok: true, ignorado: true }); // GPS muito impreciso: espera o próximo
+    const atual = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, em: new Date().toISOString(), precisao: Math.round(prec) }, r = row.rastreio ? JSON.parse(row.rastreio) : {};
+    db.prepare('UPDATE pedidos SET rastreio = ? WHERE id = ?').run(JSON.stringify({ inicio: r.inicio || atual, atual }), row.id);
+    const pub = rastreioPublico(db.prepare('SELECT * FROM pedidos WHERE id = ?').get(row.id));
+    avisar(ouvintesPedido, row.token, 'posicao', pub);
+    enviar(res, 200, { ok: true, rastreio: pub });
+  });
+  rota('POST', '/api/publico/entrega/:token/entregue', async (req, res, p) => {
+    if (limitar(req, 'entrega-acao', 30, 10)) R.falha('Muitas tentativas. Espere alguns minutos.', 429);
+    const row = pedidoDoMotoboy(p.token);
+    if (row.status !== 'saiu') R.falha(row.status === 'entregue' ? 'Este pedido já está como entregue.' : 'Toque em "Iniciar entrega" primeiro.', 409);
+    mudarStatus(lojaPorId(row.loja_id), row.numero, { status: 'entregue' }, req);
+    enviar(res, 200, entregaPublica(pedidoDoMotoboy(p.token)));
+  });
+  // Painel: link do motoboy para mandar por fora (sem WhatsApp oficial) ou trocar se vazar.
+  rota('POST', '/api/painel/pedidos/:numero/link-entrega', async (req, res, p, url) => {
+    const l = lojaDoPainel(req, url), b = await lerCorpo(req), row = db.prepare('SELECT * FROM pedidos WHERE loja_id = ? AND numero = ?').get(l.id, Number(p.numero)) || R.falha('Pedido não encontrado.', 404);
+    if (row.tipo !== 'entrega') R.falha('Só pedido de entrega tem link do motoboy.');
+    if (b.novo) db.prepare('UPDATE pedidos SET entrega_token = ? WHERE id = ?').run(seg.token(18), row.id); else garantirTokenEntrega(row.id);
+    enviar(res, 200, { link: `${baseDe(req)}/e/${db.prepare('SELECT entrega_token t FROM pedidos WHERE id = ?').get(row.id).t}` });
+  });
+  // ---------- 2Kagenda (barbearia, salão, estética, studios) ----------
+  const lojaAgenda = slug => { const l = lojaPorSlug(slug) || R.falha('Loja não encontrada.', 404); if (R.BLOQUEADA.includes(l.status)) R.falha('Esta loja está fora do ar.', 403); return l; };
+  const filtroHorario = url => ({ servicos: String(url.searchParams.get('servicos') || '').split(',').filter(Boolean), profissional: url.searchParams.get('profissional') || '', dia: url.searchParams.get('dia') || '' });
+  const mensagemDoAg = (l, a, base) => { const falta = Date.parse(a.inicio) - Date.now(); const tipo = a.status === 'aguardando_sinal' ? 'aguardando_sinal' : a.status === 'confirmado' ? (falta < 3 * 3600e3 ? 'lembrete2' : falta < 26 * 3600e3 ? 'lembrete24' : 'confirmado') : a.status === 'concluido' ? 'concluido' : a.status === 'cancelado' ? 'cancelado' : '';
+    return tipo ? agenda.texto(l, a, tipo, base) : ''; };
+  rota('GET', '/api/publico/agenda/:slug', async (req, res, p) => { if (limitar(req, 'agenda-ver', 120, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429); enviar(res, 200, agenda.publico(lojaAgenda(p.slug))); });
+  rota('GET', '/api/publico/agenda/:slug/dias', async (req, res, p, url) => { if (limitar(req, 'agenda-ver', 120, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429); enviar(res, 200, agenda.diasLivres(lojaAgenda(p.slug), filtroHorario(url))); });
+  rota('GET', '/api/publico/agenda/:slug/horarios', async (req, res, p, url) => { if (limitar(req, 'agenda-ver', 120, 10)) R.falha('Muitas consultas. Espere alguns minutos.', 429); enviar(res, 200, agenda.horarios(lojaAgenda(p.slug), filtroHorario(url))); });
+  rota('POST', '/api/publico/agenda/:slug', async (req, res, p) => {
+    if (limitar(req, 'agenda-marcar', 8, 10)) R.falha('Muitos agendamentos seguidos deste aparelho. Espere alguns minutos ou fale com a loja.', 429);
+    const l = lojaAgenda(p.slug), a = agenda.agendar(l, await lerCorpo(req), { origem: 'link' }), base = baseDe(req);
+    const t = agenda.texto(l, a, a.status, base); if (t) wa.enfileirarLivre({ lojaId: l.id, numero: a.whatsapp, modelo: 'agenda_aviso', parametros: [t], texto: t });
+    avisar(ouvintesLoja, l.id, 'agenda', { tipo: 'novo', numero: a.numero, cliente: a.cliente, inicio: a.inicio, profissional: a.profissional, status: a.status });
+    log(`agendamento ${a.numero} na loja ${l.slug} (${a.status})`);
+    enviar(res, 201, { numero: a.numero, token: a.token, status: a.status });
+  });
+  rota('GET', '/api/publico/agendamentos/:token', async (req, res, p) => enviar(res, 200, agenda.publicoAg(p.token, lojaPorId)));
+  rota('POST', '/api/publico/agendamentos/:token/cancelar', async (req, res, p) => {
+    if (limitar(req, 'agenda-acao', 20, 10)) R.falha('Muitas tentativas. Espere alguns minutos.', 429);
+    agenda.cancelarCliente(p.token, lojaPorId, baseDe(req)); enviar(res, 200, agenda.publicoAg(p.token, lojaPorId));
+  });
+  rota('POST', '/api/publico/agendamentos/:token/avaliacao', async (req, res, p) => {
+    if (limitar(req, 'avaliacao', 10, 10)) R.falha('Muitas avaliações seguidas. Espere alguns minutos.', 429);
+    agenda.avaliar(p.token, await lerCorpo(req)); enviar(res, 200, agenda.publicoAg(p.token, lojaPorId));
+  });
+  rota('GET', '/api/painel/agenda', async (req, res, p, url) => {
+    const l = lojaDoPainel(req, url), d = agenda.dia(l, url.searchParams.get('dia')), base = baseDe(req);
+    const comMsg = a => ({ ...a, mensagem: mensagemDoAg(l, a, base), link: `${base}/agenda/${l.slug}?ag=${a.token}` });
+    enviar(res, 200, { ...d, agendamentos: d.agendamentos.map(comMsg), pendentes: d.pendentes.map(comMsg), linkAgenda: `${base}/agenda/${l.slug}`, whatsappApi: wa.ativo, pix: !!R.configDa(l).pix.chave });
+  });
+  rota('GET', '/api/painel/agenda/horarios', async (req, res, p, url) => enviar(res, 200, agenda.horarios(lojaDoPainel(req, url), filtroHorario(url))));
+  rota('POST', '/api/painel/agenda', async (req, res, p, url) => {
+    const l = lojaDoPainel(req, url), b = await lerCorpo(req), a = agenda.agendar(l, b, { origem: ['balcao', 'whatsapp', 'telefone', 'outro'].includes(b.origem) ? b.origem : 'balcao', usuario: nomeUsu(req) });
+    if (b.avisar !== false && a.whatsapp) { const t = agenda.texto(l, a, 'confirmado', baseDe(req)); wa.enfileirarLivre({ lojaId: l.id, numero: a.whatsapp, modelo: 'agenda_aviso', parametros: [t], texto: t }); }
+    avisar(ouvintesLoja, l.id, 'agenda', { tipo: 'novo', numero: a.numero }); enviar(res, 201, a);
+  });
+  rota('POST', '/api/painel/agenda/:id/status', async (req, res, p, url) => { const l = lojaDoPainel(req, url), a = agenda.mudar(l, p.id, await lerCorpo(req), baseDe(req)); avisar(ouvintesLoja, l.id, 'agenda', { tipo: 'status', numero: a.numero }); enviar(res, 200, a); });
+  rota('POST', '/api/painel/agenda/:id/remarcar', async (req, res, p, url) => { const l = lojaDoPainel(req, url), b = await lerCorpo(req), a = agenda.remarcar(l, p.id, { ...b, usuario: nomeUsu(req) });
+    if (a.whatsapp) { const t = agenda.texto(l, a, 'confirmado', baseDe(req)); wa.enfileirarLivre({ lojaId: l.id, numero: a.whatsapp, modelo: 'agenda_aviso', parametros: [t], texto: t }); }
+    avisar(ouvintesLoja, l.id, 'agenda', { tipo: 'status', numero: a.numero }); enviar(res, 200, a); });
+  rota('POST', '/api/painel/agenda/profissionais', async (req, res, p, url) => enviar(res, 201, agenda.salvarProf(lojaDoPainel(req, url), await lerCorpo(req))));
+  rota('PUT', '/api/painel/agenda/profissionais/:id', async (req, res, p, url) => enviar(res, 200, agenda.salvarProf(lojaDoPainel(req, url), await lerCorpo(req), p.id)));
+  rota('POST', '/api/painel/agenda/servicos', async (req, res, p, url) => enviar(res, 201, agenda.salvarServ(lojaDoPainel(req, url), await lerCorpo(req))));
+  rota('PUT', '/api/painel/agenda/servicos/:id', async (req, res, p, url) => enviar(res, 200, agenda.salvarServ(lojaDoPainel(req, url), await lerCorpo(req), p.id)));
+  rota('POST', '/api/painel/agenda/bloqueios', async (req, res, p, url) => { agenda.bloquear(lojaDoPainel(req, url), await lerCorpo(req)); enviar(res, 201, { ok: true }); });
+  rota('DELETE', '/api/painel/agenda/bloqueios/:id', async (req, res, p, url) => { agenda.removerBloqueio(lojaDoPainel(req, url), p.id); enviar(res, 200, { ok: true }); });
+  rota('PATCH', '/api/painel/agenda/config', async (req, res, p, url) => {
+    const l = lojaDoPainel(req, url), c = agenda.salvarConfig(l, await lerCorpo(req));
+    bd.atualizarLoja(db, l.id, { config: { ...R.configDa(l), agenda: c } }); enviar(res, 200, c);
+  });
+  rota('GET', '/api/painel/agenda/comissoes', async (req, res, p, url) => { const l = lojaDoPainel(req, url), [de, ate] = periodo(url, 366); enviar(res, 200, agenda.comissoes(l, de, ate)); });
   rota('GET', '/api/publico/pedidos/:token', async (req, res, p) => enviar(res, 200, pedidoPublico(p.token)));
   rota('GET', '/api/publico/pedidos/:token/eventos', async (req, res, p) => { pedidoPublico(p.token); assinar(ouvintesPedido, p.token, req, res); });
 
@@ -500,7 +729,6 @@ function criarApp(db, opcoes = {}) {
   rota('POST', '/api/painel/categorias/:cat/duplicar', async (req, res, p, url) => {
     const l = lojaDoPainel(req, url), cat = acharCat(l, p.cat);
     if (l.categorias.length >= 100) R.falha('A loja já tem 100 categorias.');
-    exigirVagaProdutos(l, cat.itens.length);
     const nova = F.clonarCategoria(cat, ' (cópia)');
     l.categorias.splice(l.categorias.indexOf(cat) + 1, 0, nova);
     gravarCardapio(l);
@@ -508,7 +736,6 @@ function criarApp(db, opcoes = {}) {
   });
   rota('POST', '/api/painel/itens/:cat/:item/duplicar', async (req, res, p, url) => {
     const l = lojaDoPainel(req, url), cat = acharCat(l, p.cat), it = acharItem(cat, p.item);
-    exigirVagaProdutos(l, 1);
     const novo = F.clonarItem(it, ' (cópia)');
     cat.itens.splice(cat.itens.indexOf(it) + 1, 0, novo);
     gravarCardapio(l);
@@ -537,6 +764,12 @@ function criarApp(db, opcoes = {}) {
     const it = (l.categorias.find(c => c.id === p.cat) || { itens: [] }).itens.find(i => i.id === p.item) || R.falha('Item não encontrado.', 404);
     if ('preco' in b) it.preco = R.inteiro(b.preco, 0, 10000000) ?? R.falha('Preço inválido.');
     for (const k of ['indisponivel', 'oculto', 'destaque']) if (k in b) it[k] = !!b[k];
+    if ('pausaAte' in b || 'pausaDe' in b) {
+      if (!b.pausaAte) { delete it.pausaDe; delete it.pausaAte; }
+      else { const de = b.pausaDe ? Date.parse(b.pausaDe) : Date.now(), ate = Date.parse(b.pausaAte);
+        if (Number.isNaN(de) || Number.isNaN(ate)) R.falha('Pausa do item: datas inválidas.'); if (ate <= de) R.falha('Pausa do item: o fim precisa ser depois do começo.');
+        it.pausaDe = new Date(de).toISOString(); it.pausaAte = new Date(ate).toISOString(); }
+    }
     if ('nome' in b) { it.nome = R.texto(b.nome, 60); if (it.nome.length < 2) R.falha('Nome do item muito curto.'); }
     if ('desc' in b) it.desc = R.texto(b.desc, 200);
     bd.atualizarLoja(db, l.id, { categorias: l.categorias });
@@ -545,7 +778,6 @@ function criarApp(db, opcoes = {}) {
   rota('POST', '/api/painel/itens', async (req, res, p, url) => {
     const l = lojaDoPainel(req, url), b = await lerCorpo(req);
     const cat = l.categorias.find(c => c.id === b.categoria) || R.falha('Categoria não encontrada.');
-    exigirVagaProdutos(l, 1);
     const nome = R.texto(b.nome, 60), preco = R.inteiro(b.preco, 1, 10000000);
     if (nome.length < 2) R.falha('Dê um nome ao item.');
     if (preco === null) R.falha('Informe o preço.');
@@ -628,6 +860,16 @@ function criarApp(db, opcoes = {}) {
     const l = lojaDoPainel(req, url), b = await lerCorpo(req, 2.2 * 1024 * 1024);
     enviar(res, 201, { url: C.salvarFoto(pastaFotos, l.id, b.imagem) });
   });
+  // Vídeo do produto: corpo binário (MP4, MOV ou WebM), até 25 MB.
+  rota('POST', '/api/painel/videos', async (req, res, p, url) => {
+    const l = lojaDoPainel(req, url), LIM = 25 * 1024 * 1024;
+    if (!/^video\//.test(req.headers['content-type'] || '')) R.falha('Envie um arquivo de vídeo (MP4, MOV ou WebM).', 415);
+    if (Number(req.headers['content-length'] || 0) > LIM) R.falha('O vídeo passou de 25 MB. Corte para até 30 segundos ou grave em qualidade menor.', 413);
+    const buf = await new Promise((ok, erro) => { const partes = []; let tam = 0;
+      req.on('data', x => { tam += x.length; if (tam > LIM) { erro(new R.ErroRegra('O vídeo passou de 25 MB. Corte para até 30 segundos ou grave em qualidade menor.', 413)); req.destroy(); } else partes.push(x); });
+      req.on('end', () => ok(Buffer.concat(partes))); req.on('error', erro); });
+    enviar(res, 201, { url: C.salvarVideo(pastaFotos, l.id, buf) });
+  });
   rota('POST', '/api/painel/categorias', async (req, res, p, url) => {
     const l = lojaDoPainel(req, url), b = await lerCorpo(req);
     const nome = R.texto(b.nome, 40);
@@ -671,10 +913,14 @@ function criarApp(db, opcoes = {}) {
     const motivo = b.status === 'cancelado' ? R.texto(b.motivo, 120) : '';
     if (b.status === 'saiu' && b.entregador) ent = entregadorDa(l.id, b.entregador) || R.falha('Motoboy não encontrado. Atualize a tela.');
     if (ent && !ent.ativo) R.falha('Esse motoboy foi desativado. Escolha outro.');
+    if (b.status === 'entregue' && !row.cashback_ganho && row.whatsapp && R.configDa(l).cashback.ativo && row.origem !== 'mesa') {
+      const ganho = Math.max(0, Math.round((row.total - row.taxa) * R.configDa(l).cashback.pct / 100));
+      if (ganho) db.prepare('UPDATE pedidos SET cashback_ganho = ? WHERE id = ?').run(ganho, row.id);
+    }
     db.prepare('UPDATE pedidos SET status = ?, entregador_id = COALESCE(?, entregador_id), motivo = CASE WHEN ? <> \'\' THEN ? ELSE motivo END WHERE id = ?').run(b.status, ent ? ent.id : null, motivo, motivo, row.id);
     const interno = pedidoInterno(db.prepare('SELECT * FROM pedidos WHERE id = ?').get(row.id));
     wa.avisarCliente(l, interno, b.status, baseDe(req), ent);
-    if (ent) wa.avisarEntregador(l, interno, ent);
+    if (ent) { garantirTokenEntrega(row.id); wa.avisarEntregador(l, pedidoInterno(db.prepare('SELECT * FROM pedidos WHERE id = ?').get(row.id)), ent, baseDe(req)); }
     const ped = pedidosDa(l.id, 1, interno.numero)[0];
     avisar(ouvintesLoja, l.id, 'status', ped);
     avisar(ouvintesPedido, row.token, 'status', { status: b.status });
@@ -694,7 +940,8 @@ function criarApp(db, opcoes = {}) {
     const ent = entregadorDa(l.id, b.entregador) || R.falha('Escolha o motoboy.');
     if (!ent.ativo) R.falha('Esse motoboy foi desativado. Escolha outro.');
     db.prepare('UPDATE pedidos SET entregador_id = ? WHERE id = ?').run(ent.id, row.id);
-    wa.avisarEntregador(l, pedidoInterno(row), ent);
+    garantirTokenEntrega(row.id);
+    wa.avisarEntregador(l, pedidoInterno(db.prepare('SELECT * FROM pedidos WHERE id = ?').get(row.id)), ent, baseDe(req));
     pedidoMudou(row.id, 'pedido.atualizado', baseDe(req));
     const ped = pedidosDa(l.id, 1, row.numero)[0];
     avisar(ouvintesLoja, l.id, 'status', ped);
@@ -826,12 +1073,14 @@ function criarApp(db, opcoes = {}) {
       resumo: { notaMedia: (() => { const n = linhas.filter(x => x.nota); return n.length ? Math.round(n.reduce((s, x) => s + x.nota, 0) / n.length * 10) / 10 : null; })(), qtdNotas: linhas.filter(x => x.nota).length, qtd: validos.length, cancelados: linhas.length - validos.length, faturamento: validos.reduce((s, x) => s + x.total, 0),
         ticketMedio: validos.length ? Math.round(validos.reduce((s, x) => s + x.total, 0) / validos.length) : 0, porForma, porItem, porBairro },
       clientes: [...cli.values()].sort((a, b) => b.total - a.total),
-      avaliacoes: linhas.filter(x => x.nota).map(x => ({ numero: x.numero, cliente: x.cliente, nota: x.nota, comentario: x.comentario, avaliado: x.avaliado })) });
+      avaliacoes: linhas.filter(x => x.nota).map(x => ({ numero: x.numero, cliente: x.cliente, nota: x.nota, notaEntrega: x.notaEntrega, comentario: x.comentario, resposta: x.resposta, avaliado: x.avaliado })) });
   });
-  // Curtidas e aceitação: total da loja e ranking de produtos (camada social da vitrine).
-  rota('GET', '/api/painel/curtidas', async (req, res, p, url) => {
-    const l = lojaDoPainel(req, url);
-    enviar(res, 200, S.ranking(db, l));
+  // Resposta da loja a uma avaliação (aparece embaixo do comentário na vitrine). Texto vazio apaga a resposta.
+  rota('POST', '/api/painel/avaliacoes/:numero/resposta', async (req, res, p, url) => {
+    const l = lojaDoPainel(req, url), b = await lerCorpo(req), texto = R.texto(b.texto, 300);
+    const r = db.prepare('UPDATE pedidos SET resposta = ?, respondido = ? WHERE loja_id = ? AND numero = ? AND nota IS NOT NULL').run(texto, texto ? new Date().toISOString() : null, l.id, Number(p.numero));
+    if (!r.changes) R.falha('Avaliação não encontrada.', 404);
+    enviar(res, 200, { ok: true, resposta: texto });
   });
   rota('DELETE', '/api/painel/entregadores/:id', async (req, res, p, url) => {
     const l = lojaDoPainel(req, url);
@@ -843,30 +1092,16 @@ function criarApp(db, opcoes = {}) {
   // Revenda K'INFOR
   rota('GET', '/api/revenda/lojas', async (req, res) => {
     exigir(req, 'revenda');
-    const planos = Object.fromEntries(db.prepare('SELECT * FROM planos').all().map(x => {
-      const completo = planoCompleto(x.id);
-      return [x.id, { nome: x.nome, mensal: x.mensal, limites: completo.limites, proximo: completo.proximo }];
-    }));
+    const planos = Object.fromEntries(db.prepare('SELECT * FROM planos').all().map(x => [x.id, { nome: x.nome, mensal: x.mensal }]));
     const contagem = Object.fromEntries(db.prepare("SELECT loja_id, COUNT(*) n FROM pedidos WHERE status <> 'cancelado' GROUP BY loja_id").all().map(x => [x.loja_id, x.n]));
-    const desde = new Date(Date.now() - 40 * 86400000).toISOString();
-    const recentes = db.prepare("SELECT loja_id, criado, total FROM pedidos WHERE status <> 'cancelado' AND criado >= ?").all(desde);
-    const recentesPorLoja = new Map();
-    for (const pedido of recentes) {
-      if (!recentesPorLoja.has(pedido.loja_id)) recentesPorLoja.set(pedido.loja_id, []);
-      recentesPorLoja.get(pedido.loja_id).push(pedido);
-    }
+    const inicioDia = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+    const hoje = Object.fromEntries(db.prepare("SELECT loja_id, COUNT(*) n, MAX(criado) ultimo FROM pedidos WHERE status <> 'cancelado' AND criado >= ? GROUP BY loja_id").all(inicioDia).map(x => [x.loja_id, x]));
     const ultimo = Object.fromEntries(db.prepare('SELECT loja_id, MAX(criado) u FROM pedidos GROUP BY loja_id').all().map(x => [x.loja_id, x.u]));
     const acessos = Object.fromEntries(db.prepare("SELECT loja_id, email FROM usuarios WHERE papel = 'lojista'").all().map(x => [x.loja_id, x.email]));
-    const lojas = db.prepare('SELECT * FROM lojas ORDER BY id DESC').all().map(bd.lojaDeLinha).map(l => {
-      const usoPlano = usoComPlano(l, calcularUso(l, recentesPorLoja.get(l.id) || []));
-      return {
-        id: l.id, slug: l.slug, nome: l.nome, segmento: l.segmento, cor1: l.cor1, status: l.status, plano: l.plano, vencimento: l.vencimento,
-        whatsapp: l.whatsapp, cidade: l.cidade, aberta: l.aberta, pedidos: contagem[l.id] || 0, pedidosHoje: usoPlano.uso.pedidosHoje,
-        produtos: usoPlano.uso.produtos, faturamentoMes: usoPlano.uso.faturamentoMes, uso: usoPlano.uso, metricas: usoPlano.metricas,
-        alertaUpgrade: usoPlano.alerta, usoMaximo: usoPlano.usoMaximo, proximoPlano: usoPlano.plano?.proximo || null,
-        ultimoPedido: ultimo[l.id] || null, acesso: acessos[l.id] || null, problemas: R.problemas(l), logo: l.logo || ''
-      };
-    });
+    const lojas = db.prepare('SELECT * FROM lojas ORDER BY id DESC').all().map(bd.lojaDeLinha).map(l => ({
+      id: l.id, slug: l.slug, nome: l.nome, segmento: l.segmento, cor1: l.cor1, status: l.status, plano: l.plano, vencimento: l.vencimento,
+      whatsapp: l.whatsapp, cidade: l.cidade, aberta: l.aberta, pedidos: contagem[l.id] || 0, pedidosHoje: hoje[l.id] ? hoje[l.id].n : 0,
+      ultimoPedido: ultimo[l.id] || null, acesso: acessos[l.id] || null, problemas: R.problemas(l), logo: l.logo || '' }));
     enviar(res, 200, { planos, segmentos: Object.keys(SEGMENTOS), lojas });
   });
   rota('POST', '/api/revenda/lojas', async (req, res) => {
@@ -930,7 +1165,6 @@ function criarApp(db, opcoes = {}) {
     const de = lojaPorId(Number(b.de)) || R.falha('Loja de origem não encontrada.', 404), para = lojaPorId(Number(b.para)) || R.falha('Escolha a loja de destino.', 404);
     if (de.id === para.id && b.tipo !== 'item') R.falha('Para repetir dentro da mesma loja, use Duplicar no Cardápio do painel.');
     const r = F.copiarEntreLojas(de, para, b, pastaFotos);
-    exigirVagaProdutos(para, r.copiados);
     guardarVersao(para, `Antes de receber cópia do cardápio de ${de.nome}`, req);
     bd.atualizarLoja(db, para.id, { categorias: r.categorias, grupos: r.grupos });
     log(`cardápio copiado de ${de.slug} para ${para.slug}: ${b.tipo} (${r.copiados} itens)`);
@@ -1158,25 +1392,43 @@ function criarApp(db, opcoes = {}) {
 
   // ---------- Arquivos das telas ----------
   const PAGINAS = { '/': 'web/index.html', '/entrar': 'web/entrar.html', '/revenda': 'web/revenda.html', '/painel': 'web/painel.html', '/qr': 'web/qr.html',
-    // As telas linkam umas às outras com ".html" (entrar.js, base.js, marca): sem estes apelidos o login caía num 404.
     '/index.html': 'web/index.html', '/entrar.html': 'web/entrar.html', '/revenda.html': 'web/revenda.html', '/painel.html': 'web/painel.html', '/qr.html': 'web/qr.html',
     '/manifest.webmanifest': 'web/manifest.webmanifest', '/sw.js': 'web/sw.js' };
   // Página da loja com título, descrição e imagem para a prévia do link (WhatsApp, Instagram, Facebook).
   const CSP = demo => `default-src 'self'; script-src 'self'${demo ? " 'unsafe-inline'" : ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://publica.cnpj.ws; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`;
   const escHtml = t => String(t ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  function servirLoja(req, res, slug, mesa = null) {
+  function servirLoja(req, res, slug, mesa = null, totem = '') {
     const l = lojaPorSlug(slug);
     let html = fs.readFileSync(path.join(RAIZ, 'web', 'loja.html'), 'utf8');
     // Página aberta pelo QR da mesa: a vitrine sabe a loja e a mesa (o token continua sendo conferido no pedido).
-    if (l) html = html.replace('</head>', `<meta name="kc-slug" content="${escHtml(l.slug)}">${mesa ? `<meta name="kc-mesa" content="${escHtml(mesa.tipo)}:${escHtml(mesa.numero)}">` : ''}\n</head>`);
+    if (l) html = html.replace('</head>', `<meta name="kc-slug" content="${escHtml(l.slug)}">${totem ? `<meta name="kc-totem" content="${escHtml(totem)}">` : mesa ? `<meta name="kc-mesa" content="${escHtml(mesa.tipo)}:${escHtml(mesa.numero)}">` : `\n<link rel="manifest" href="/loja/${escHtml(l.slug)}/manifest.webmanifest">\n<link rel="apple-touch-icon" href="${escHtml(l.logo || '/assets/icone-192.png')}">\n<meta name="apple-mobile-web-app-title" content="${escHtml(String(l.nome).slice(0, 30))}"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">`}\n</head>`);
     if (l) {
       const base = baseDe(req), pub = R.lojaPublica(l);
       const desc = pub.bloqueada ? 'Loja temporariamente fora do ar.' : `Peça online${l.cidade ? ' em ' + l.cidade : ''}. ${pub.aberta ? 'Aberto agora' : 'Fechado agora'} · ${pub.horario}.${l.areas.length ? ' Entrega e retirada.' : ' Retirada na loja.'}`;
-      const img = base + (l.logo || l.capa || '/assets/icone-512.png');
-      const meta = [['og:type', 'website'], ['og:site_name', '2Kclick'], ['og:title', l.nome], ['og:description', desc], ['og:image', img], ['og:url', `${base}/loja/${l.slug}`], ['og:locale', 'pt_BR']]
+      // Link de um produto (compartilhado ou enviado pelo cliente): a prévia mostra a foto, o nome e o preço do produto.
+      const idItem = new URL(req.url, 'http://x').searchParams.get('item') || '', it = !pub.bloqueada && idItem ? pub.categorias.flatMap(c => c.itens).find(i => i.id === idItem) : null;
+      const precoIt = it ? (it.tamanhos && it.tamanhos.length ? 'a partir de ' + R.reais(Math.min(...it.tamanhos.map(t => t.preco))) : R.reais(it.preco || 0)) : '';
+      const fotoIt = it ? (it.foto || (it.fotos || [])[0] || '') : '';
+      const img = base + (fotoIt || l.logo || l.capa || '/assets/icone-512.png');
+      const titulo = it ? `${it.nome} · ${l.nome}` : l.nome, descF = it ? `${precoIt}${it.desc ? ' · ' + it.desc : ''} · Peça online na ${l.nome}.` : desc;
+      const urlOg = it ? `${base}/loja/${l.slug}?item=${encodeURIComponent(it.id)}` : `${base}/loja/${l.slug}`;
+      const meta = [['og:type', it ? 'product' : 'website'], ['og:site_name', '2Kclick'], ['og:title', titulo], ['og:description', descF], ['og:image', img], ['og:url', urlOg], ['og:locale', 'pt_BR']]
         .map(([k, v]) => `<meta property="${k}" content="${escHtml(v)}">`).join('\n') +
-        `\n<meta name="description" content="${escHtml(desc)}">\n<meta name="twitter:card" content="summary">\n<link rel="canonical" href="${escHtml(`${base}/loja/${l.slug}`)}">`;
+        `\n<meta name="description" content="${escHtml(descF)}">\n<meta name="twitter:card" content="${it ? 'summary_large_image' : 'summary'}">\n<link rel="canonical" href="${escHtml(`${base}/loja/${l.slug}`)}">`;
       html = html.replace('<title>Peça online</title>', `<title>${escHtml(l.nome)} · Peça online</title>\n${meta}`).replace('content="#5b0fa0"', `content="${escHtml(l.cor1)}"`);
+    }
+    res.writeHead(l ? 200 : 404, { 'Content-Type': TIPOS['.html'], 'Cache-Control': 'no-cache', 'Content-Security-Policy': CSP(false) });
+    res.end(req.method === 'HEAD' ? undefined : html);
+    return true;
+  }
+  // Página da agenda (2Kagenda) com a prévia do link: nome da loja, "Agende online" e a logo.
+  function servirAgenda(req, res, slug) {
+    const l = lojaPorSlug(slug);
+    let html = fs.readFileSync(path.join(RAIZ, 'web', 'agenda.html'), 'utf8');
+    if (l) {
+      const base = baseDe(req), img = base + (l.logo || l.capa || '/assets/icone-512.png'), desc = `Agende online na ${l.nome}${l.cidade ? ' · ' + l.cidade : ''}: escolha o serviço, o profissional e o horário.`;
+      html = html.replace('</head>', `<meta name="kc-slug" content="${escHtml(l.slug)}">\n` + [['og:type', 'website'], ['og:site_name', '2Kagenda'], ['og:title', `${l.nome} · Agende online`], ['og:description', desc], ['og:image', img], ['og:url', `${base}/agenda/${l.slug}`]]
+        .map(([k, v]) => `<meta property="${k}" content="${escHtml(v)}">`).join('\n') + `\n<meta name="description" content="${escHtml(desc)}">\n</head>`).replace('<title>Agende online</title>', `<title>${escHtml(l.nome)} · Agende online</title>`);
     }
     res.writeHead(l ? 200 : 404, { 'Content-Type': TIPOS['.html'], 'Cache-Control': 'no-cache', 'Content-Security-Policy': CSP(false) });
     res.end(req.method === 'HEAD' ? undefined : html);
@@ -1197,15 +1449,52 @@ function criarApp(db, opcoes = {}) {
       fs.createReadStream(arq).pipe(res);
       return true;
     }
+    // Vídeo do produto, com pedaços (Range): o iPhone só toca vídeo assim.
+    const vid = /^\/fotos\/(\d+)\/([A-Za-z0-9_-]+\.(mp4|webm))$/.exec(caminho);
+    if (vid) {
+      const arq = path.join(pastaFotos, vid[1], vid[2]);
+      let st; try { st = fs.statSync(arq); } catch { return false; }
+      const tipo = vid[3] === 'webm' ? 'video/webm' : 'video/mp4', faixa = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      const cab = { 'Content-Type': tipo, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable' };
+      if (faixa) {
+        let ini = faixa[1] === '' ? Math.max(0, st.size - Number(faixa[2])) : Number(faixa[1]), fim = faixa[1] !== '' && faixa[2] !== '' ? Number(faixa[2]) : st.size - 1;
+        fim = Math.min(fim, st.size - 1);
+        if (ini > fim || ini >= st.size) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); res.end(); return true; }
+        res.writeHead(206, { ...cab, 'Content-Range': `bytes ${ini}-${fim}/${st.size}`, 'Content-Length': fim - ini + 1 });
+        if (req.method === 'HEAD') res.end(); else fs.createReadStream(arq, { start: ini, end: fim }).pipe(res);
+        return true;
+      }
+      res.writeHead(200, { ...cab, 'Content-Length': st.size });
+      if (req.method === 'HEAD') res.end(); else fs.createReadStream(arq).pipe(res);
+      return true;
+    }
     let rel = PAGINAS[caminho];
+    // App da loja para instalar no celular (ícone na tela inicial abrindo direto a vitrine).
+    const manLoja = /^\/loja\/([a-z0-9-]+)\/manifest\.webmanifest$/.exec(caminho), lm = manLoja && lojaPorSlug(manLoja[1]);
+    if (lm) {
+      const icones = [{ src: '/assets/icone-192.png', sizes: '192x192', type: 'image/png' }, { src: '/assets/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }];
+      if (lm.logo) icones.push({ src: lm.logo, sizes: 'any', type: lm.logo.endsWith('.png') ? 'image/png' : lm.logo.endsWith('.webp') ? 'image/webp' : 'image/jpeg', purpose: 'any' });
+      res.writeHead(200, { 'Content-Type': TIPOS['.webmanifest'], 'Cache-Control': 'no-cache' });
+      res.end(JSON.stringify({ name: lm.nome, short_name: lm.nome.slice(0, 12), description: `Peça online na ${lm.nome}`, lang: 'pt-BR', id: `/loja/${lm.slug}`, start_url: `/loja/${lm.slug}?app=1`, scope: `/loja/${lm.slug}`,
+        display: 'standalone', background_color: '#ffffff', theme_color: lm.cor1, icons: icones }));
+      return true;
+    }
     const pagLoja = /^\/loja\/([a-z0-9-]+)\/?$/.exec(caminho);
     if (pagLoja && servirLoja(req, res, pagLoja[1])) return true;
     // QR Code da mesa/comanda: abre a vitrine da loja já no modo mesa (o token é conferido de novo no pedido).
+    const pagAgenda = /^\/agenda\/([a-z0-9-]+)\/?$/.exec(caminho);
+    if (pagAgenda) return servirAgenda(req, res, pagAgenda[1]);
+    // Link do motoboy: página própria (o token é conferido em cada chamada).
+    if (/^\/e\/[A-Za-z0-9_-]{10,40}\/?$/.test(caminho)) rel = 'web/entrega.html';
     const pagMesa = /^\/m\/([A-Za-z0-9_-]{10,40})\/?$/.exec(caminho);
     if (pagMesa) { const m = mesaDoToken(pagMesa[1]); if (m && m.ativa) return servirLoja(req, res, m.slug, m); }
+    // Totem do balcão: abre a vitrine em tela cheia no modo autoatendimento.
+    const pagTotem = /^\/totem\/([\w-]{16,40})\/?$/.exec(caminho);
+    if (pagTotem) { const lt = lojaDoTotem(pagTotem[1]); if (lt) return servirLoja(req, res, lt.slug, null, pagTotem[1]); }
     if (!rel && caminho.startsWith('/assets/')) rel = 'web' + caminho;
-    // A vitrine (/loja/<slug>) usa caminhos relativos: os arquivos dela chegam como /loja/assets/...
-    if (!rel && caminho.startsWith('/loja/assets/')) rel = 'web' + caminho.slice('/loja'.length);
+    // As telas do build de teste usam caminhos relativos (GitHub Pages): as páginas servidas em
+    // /loja/<slug>, /agenda/<slug>, /m/<token>, /totem/<token> e /e/<token> pedem assets/... a partir daqui.
+    if (!rel && /^\/(loja|agenda|m|totem|e)\/assets\//.test(caminho)) rel = 'web' + caminho.slice(caminho.indexOf('/assets/'));
     if (!rel && (caminho === '/demo' || caminho.startsWith('/demo/'))) rel = caminho === '/demo' || caminho === '/demo/' ? 'demo/index.html' : caminho.slice(1);
     const arq = rel && path.normalize(path.join(RAIZ, rel));
     if (!arq || !arq.startsWith(path.join(RAIZ, 'web')) && !arq.startsWith(path.join(RAIZ, 'demo'))) return false;
@@ -1227,7 +1516,7 @@ function criarApp(db, opcoes = {}) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     if (https) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     let url;

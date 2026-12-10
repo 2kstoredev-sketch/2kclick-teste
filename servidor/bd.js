@@ -108,14 +108,50 @@ const MIGRACOES = [
      declarado TEXT NOT NULL DEFAULT '{}', obs TEXT NOT NULL DEFAULT '', UNIQUE (loja_id, numero));
    CREATE TABLE caixa_movs (id INTEGER PRIMARY KEY AUTOINCREMENT, caixa_id INTEGER NOT NULL REFERENCES caixas(id) ON DELETE CASCADE, tipo TEXT NOT NULL CHECK (tipo IN ('sangria','reforco')),
      valor INTEGER NOT NULL, forma TEXT NOT NULL DEFAULT 'Dinheiro', motivo TEXT NOT NULL DEFAULT '', usuario TEXT NOT NULL DEFAULT '', em TEXT NOT NULL);`,
-  // Curtidas da vitrine (camada social): uma por visitante anônimo, sem cadastro.
-  // produto '' é a curtida na própria loja; o visitante é guardado só como hash do token anônimo.
-  `CREATE TABLE curtidas (
-     id INTEGER PRIMARY KEY AUTOINCREMENT, loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE,
-     produto TEXT NOT NULL DEFAULT '', visitante TEXT NOT NULL,
-     criado TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-     UNIQUE (loja_id, produto, visitante));
-   CREATE INDEX curtidas_loja ON curtidas (loja_id, produto);`
+  // Social na vitrine: curtidas e salvos por aparelho, comentários (com moderação e resposta da loja) e contagem diária de vistos e compartilhados.
+  `CREATE TABLE reacoes (loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE, item_id TEXT NOT NULL, cliente TEXT NOT NULL,
+     tipo TEXT NOT NULL CHECK (tipo IN ('curtida','salvo')), criado TEXT NOT NULL, PRIMARY KEY (loja_id, item_id, cliente, tipo));
+   CREATE INDEX reacoes_cliente ON reacoes (loja_id, cliente);
+   CREATE TABLE comentarios (id INTEGER PRIMARY KEY AUTOINCREMENT, loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE, item_id TEXT NOT NULL,
+     cliente TEXT NOT NULL, nome TEXT NOT NULL, texto TEXT NOT NULL, situacao TEXT NOT NULL CHECK (situacao IN ('publicado','oculto','pendente')),
+     resposta TEXT NOT NULL DEFAULT '', respondido TEXT, criado TEXT NOT NULL);
+   CREATE INDEX comentarios_item ON comentarios (loja_id, item_id, situacao);
+   CREATE TABLE item_eventos (loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE, item_id TEXT NOT NULL,
+     tipo TEXT NOT NULL CHECK (tipo IN ('visto','compartilhado','enviado')), canal TEXT NOT NULL DEFAULT '', dia TEXT NOT NULL, qtd INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (loja_id, item_id, tipo, canal, dia));`,
+  // Rastreio ao vivo: link do motoboy (token próprio), destino marcado pelo cliente e posição do motoboy.
+  `ALTER TABLE pedidos ADD COLUMN entrega_token TEXT;
+   ALTER TABLE pedidos ADD COLUMN destino TEXT;
+   ALTER TABLE pedidos ADD COLUMN rastreio TEXT;
+   CREATE UNIQUE INDEX pedidos_entrega_token ON pedidos (entrega_token) WHERE entrega_token IS NOT NULL;`,
+  // 2Kagenda: profissionais, serviços com duração, agendamentos (com sinal, lembretes e avaliação) e bloqueios de horário.
+  `CREATE TABLE profissionais (id INTEGER PRIMARY KEY AUTOINCREMENT, loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE, nome TEXT NOT NULL,
+     foto TEXT NOT NULL DEFAULT '', bio TEXT NOT NULL DEFAULT '', especialidades TEXT NOT NULL DEFAULT '[]', whatsapp TEXT NOT NULL DEFAULT '', comissao INTEGER NOT NULL DEFAULT 0,
+     jornada TEXT NOT NULL DEFAULT '[]', portfolio TEXT NOT NULL DEFAULT '[]', ativo INTEGER NOT NULL DEFAULT 1, ordem INTEGER NOT NULL DEFAULT 0, criado TEXT NOT NULL);
+   CREATE TABLE servicos (id INTEGER PRIMARY KEY AUTOINCREMENT, loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE, nome TEXT NOT NULL, descricao TEXT NOT NULL DEFAULT '',
+     preco INTEGER NOT NULL, duracao INTEGER NOT NULL, icone TEXT NOT NULL DEFAULT '', foto TEXT NOT NULL DEFAULT '', categoria TEXT NOT NULL DEFAULT '', profissionais TEXT NOT NULL DEFAULT '[]',
+     retorno_dias INTEGER NOT NULL DEFAULT 0, sinal INTEGER NOT NULL DEFAULT 0, ativo INTEGER NOT NULL DEFAULT 1, ordem INTEGER NOT NULL DEFAULT 0, criado TEXT NOT NULL);
+   CREATE TABLE agendamentos (id INTEGER PRIMARY KEY AUTOINCREMENT, loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE, numero INTEGER NOT NULL, token TEXT NOT NULL UNIQUE,
+     profissional_id INTEGER REFERENCES profissionais(id) ON DELETE SET NULL, cliente TEXT NOT NULL, whatsapp TEXT NOT NULL DEFAULT '', servicos TEXT NOT NULL, inicio TEXT NOT NULL, fim TEXT NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('aguardando_sinal','confirmado','concluido','cancelado','faltou')), total INTEGER NOT NULL, sinal INTEGER NOT NULL DEFAULT 0, sinal_pago TEXT,
+     expira TEXT, obs TEXT NOT NULL DEFAULT '', origem TEXT NOT NULL DEFAULT 'link', usuario TEXT NOT NULL DEFAULT '', criado TEXT NOT NULL, lembrete24 TEXT, lembrete2 TEXT,
+     nota INTEGER, comentario TEXT NOT NULL DEFAULT '', avaliado TEXT, motivo TEXT NOT NULL DEFAULT '', UNIQUE (loja_id, numero));
+   CREATE INDEX agendamentos_prof ON agendamentos (loja_id, profissional_id, inicio);
+   CREATE INDEX agendamentos_status ON agendamentos (status, inicio);
+   CREATE TABLE bloqueios_agenda (id INTEGER PRIMARY KEY AUTOINCREMENT, loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE, profissional_id INTEGER REFERENCES profissionais(id) ON DELETE CASCADE,
+     inicio TEXT NOT NULL, fim TEXT NOT NULL, motivo TEXT NOT NULL DEFAULT '', criado TEXT NOT NULL);`,
+  // Avaliação com nota da entrega separada e resposta pública da loja.
+  `ALTER TABLE pedidos ADD COLUMN nota_entrega INTEGER;
+   ALTER TABLE pedidos ADD COLUMN resposta TEXT NOT NULL DEFAULT '';
+   ALTER TABLE pedidos ADD COLUMN respondido TEXT;`,
+  // Chamados da mesa pelo QR Code: chamar o garçom e pedir a conta (com a forma de pagamento e em quantas pessoas dividir).
+  `CREATE TABLE chamados (id INTEGER PRIMARY KEY AUTOINCREMENT, loja_id INTEGER NOT NULL REFERENCES lojas(id) ON DELETE CASCADE,
+     mesa_id INTEGER NOT NULL REFERENCES mesas(id) ON DELETE CASCADE, tipo TEXT NOT NULL CHECK (tipo IN ('garcom','conta')), obs TEXT NOT NULL DEFAULT '',
+     pagamento TEXT NOT NULL DEFAULT '', pessoas INTEGER NOT NULL DEFAULT 1, criado TEXT NOT NULL, atendido TEXT, atendido_por TEXT NOT NULL DEFAULT '');
+   CREATE INDEX chamados_loja ON chamados (loja_id, atendido);`,
+  // Cashback: o que o cliente ganhou (ao concluir) e usou em cada pedido; o saldo é a diferença.
+  `ALTER TABLE pedidos ADD COLUMN cashback_usado INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE pedidos ADD COLUMN cashback_ganho INTEGER NOT NULL DEFAULT 0;`
 ];
 
 const JSON_LOJA = ['areas', 'cupons', 'grupos', 'categorias', 'config'];
@@ -147,7 +183,7 @@ function pedidoDeLinha(r) {
   return { numero: r.numero, token: r.token, criado: r.criado, status: r.status, cliente: r.cliente, whatsapp: r.whatsapp, tipo: r.tipo,
     bairro: r.bairro, endereco: r.endereco, pagamento: r.pagamento, itens: JSON.parse(r.itens), subtotal: r.subtotal, taxa: r.taxa,
     desconto: r.desconto, cupom: r.cupom, total: r.total, entregadorId: r.entregador_id ?? null, avisoWhatsapp: r.aviso_whatsapp !== 0, acerto: r.acerto || null, previsao: r.previsao || null, motivo: r.motivo || '',
-    agendado: r.agendado || null, origem: r.origem || 'cardapio', mesa: r.mesa_tipo ? { tipo: r.mesa_tipo, numero: r.mesa_numero } : null, obs: r.obs || '', cpf: r.cpf || '', fidelidade: !!r.fidelidade, nota: r.nota ?? null, comentario: r.comentario || '', avaliado: r.avaliado || null };
+    agendado: r.agendado || null, origem: r.origem || 'cardapio', mesa: r.mesa_tipo ? { tipo: r.mesa_tipo, numero: r.mesa_numero } : null, obs: r.obs || '', cpf: r.cpf || '', entregaToken: r.entrega_token || null, destino: r.destino ? JSON.parse(r.destino) : null, fidelidade: !!r.fidelidade, nota: r.nota ?? null, notaEntrega: r.nota_entrega ?? null, comentario: r.comentario || '', resposta: r.resposta || '', avaliado: r.avaliado || null };
 }
 
 // Executa fn dentro de uma transação.
@@ -161,7 +197,11 @@ function inserirLoja(db, l) {
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(l.slug, l.nome, l.segmento, l.cor1, l.cor2, l.status, l.plano, l.vencimento, l.whatsapp || '',
     l.cidade || '', l.aberta === false ? 0 : 1, l.horario || '', l.pedidoMinimo || 0, JSON.stringify(l.areas || []), JSON.stringify(l.cupons || []),
     JSON.stringify(l.grupos || {}), JSON.stringify(l.categorias || []));
-  return Number(r.lastInsertRowid);
+  const id = Number(r.lastInsertRowid);
+  // Logo, capa e configuração (ex.: modelo de vitrine) quando a loja já nasce com eles.
+  const extra = Object.fromEntries(['logo', 'capa', 'config'].filter(k => l[k]).map(k => [k, l[k]]));
+  if (Object.keys(extra).length) atualizarLoja(db, id, extra);
+  return id;
 }
 
 // Grava só os campos informados da loja.

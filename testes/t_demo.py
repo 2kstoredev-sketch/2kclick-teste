@@ -91,7 +91,7 @@ def main():
 
         # Loja de roupas: só deixa escolher tamanho com estoque
         loja.goto(base + "/loja.html?loja=moda-bela")
-        loja.locator(".item", has_text="Camiseta").click()
+        loja.locator(".item", has_text="Camiseta básica").click()
         assert loja.locator("[data-tamv='G']").is_disabled(), "Preto G está sem estoque"
         loja.locator("[data-tamv='M']").click()
         foto(loja, "7-roupa.png")
