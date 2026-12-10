@@ -535,6 +535,7 @@
         if (nome.length < 2) { KC.aviso('Informe seu nome.'); $('#nome', j).focus(); return; }
         if (zap.length < 10) { KC.aviso('Informe o WhatsApp com DDD.'); $('#zap', j).focus(); return; }
         if (st.notaCpf && st.cpf.replace(/\D/g, '').length < 11) { KC.aviso('Informe o CPF ou CNPJ da nota, ou desmarque a opção.'); $('#cpf', j).focus(); return; }
+        if (st.notaCpf && !KC.documentoValido(st.cpf)) { KC.aviso('CPF ou CNPJ da nota com dígitos inválidos. Confira o número ou desmarque a opção.'); $('#cpf', j).focus(); return; }
         cliente = { nome, zap, end: st.end, cpf: st.notaCpf ? st.cpf : '' };
         try { localStorage.setItem('2kclick.cliente', JSON.stringify(cliente)); } catch { /* ignora */ }
         st.enviando = true; desenhar();

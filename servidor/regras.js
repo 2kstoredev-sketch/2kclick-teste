@@ -17,6 +17,8 @@ const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sáb
 const CONFIG_PADRAO = { aceiteAuto: false, tempoEntrega: 45, tempoRetirada: 20, pagamentos: ['Pix', 'Cartão de crédito', 'Cartão de débito', 'Dinheiro'],
   horarioAuto: false, semana: [[], [], [], [], [], [], []], fuso: 'America/Sao_Paulo',
   endereco: '', pix: { tipo: '', chave: '', titular: '', banco: '' }, freteGratisAcima: 0,
+  // Ficha cadastral da loja (padrão da casa): preenchida à mão ou pelas consultas de CNPJ/CEP do painel.
+  fiscal: { cnpj: '', razaoSocial: '', nomeFantasia: '', ie: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' },
   agendamento: false, antecedencia: 60, diasAgenda: 7, fidelidade: { ativo: false, pedidos: 10, pct: 10 }, linkGoogle: '', pausaAte: null, bloqueados: [],
   // Autoatendimento na mesa/comanda pelo QR Code: sem garçom, a taxa de serviço é opcional.
   autoatendimento: { ativo: false, taxaServico: false, taxaPct: 10, entregaNaMesa: true, zapObrigatorio: false, aceiteAuto: true },
@@ -28,6 +30,7 @@ const configDa = l => {
   if (!Array.isArray(c.semana) || c.semana.length !== 7) c.semana = CONFIG_PADRAO.semana;
   if (!Array.isArray(c.pagamentos) || !c.pagamentos.length) c.pagamentos = CONFIG_PADRAO.pagamentos;
   c.pix = { ...CONFIG_PADRAO.pix, ...(c.pix || {}) };
+  c.fiscal = { ...CONFIG_PADRAO.fiscal, ...(c.fiscal || {}) };
   c.fidelidade = { ...CONFIG_PADRAO.fidelidade, ...(c.fidelidade || {}) };
   c.autoatendimento = { ...CONFIG_PADRAO.autoatendimento, ...(c.autoatendimento || {}) };
   c.caixa = { ...CONFIG_PADRAO.caixa, ...(c.caixa || {}), enviar: { ...CONFIG_PADRAO.caixa.enviar, ...((c.caixa || {}).enviar || {}) } };
@@ -101,6 +104,16 @@ function validarConfig(atual, b) {
   }
   if (c.horarioAuto && !c.semana.some(ts => ts.length)) falha('Para abrir e fechar sozinha, preencha o horário de pelo menos um dia.');
   if ('endereco' in b) c.endereco = texto(b.endereco, 160);
+  if ('fiscal' in b) {
+    const x = b.fiscal || {}, cnpj = digitos(x.cnpj), cep = digitos(x.cep), uf = String(x.uf ?? '').replace(/[^A-Za-z]/g, '').toUpperCase();
+    if (cnpj && cnpj.length !== 14) falha('CNPJ da loja incompleto: são 14 dígitos.');
+    if (cnpj && !documentoValido(cnpj)) falha('CNPJ com dígitos inválidos. Confira o número.');
+    if (cep && cep.length !== 8) falha('CEP da loja incompleto: são 8 dígitos.');
+    if (uf && !/^[A-Z]{2}$/.test(uf)) falha('UF da loja inválida: use a sigla com 2 letras (ex.: CE).');
+    c.fiscal = { cnpj, razaoSocial: texto(x.razaoSocial, 120), nomeFantasia: texto(x.nomeFantasia, 120), ie: texto(x.ie, 20),
+      cep, logradouro: texto(x.logradouro, 120), numero: texto(x.numero, 12), complemento: texto(x.complemento, 60),
+      bairro: texto(x.bairro, 60), cidade: texto(x.cidade, 60), uf };
+  }
   if ('pix' in b) {
     const x = b.pix || {}, tipo = TIPOS_PIX.includes(x.tipo) ? x.tipo : '', chave = texto(x.chave, 100);
     if (chave && !tipo) falha('Escolha o tipo da chave Pix (CPF, CNPJ, celular, e-mail ou aleatória).');

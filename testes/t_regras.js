@@ -38,6 +38,18 @@ erro({ semana: [[], [{ ini: '18:00', fim: '18:00' }], [], [], [], [], []] }, 'es
 erro({ semana: [[], [], [{ ini: '08:00', fim: '10:00' }, { ini: '11:00', fim: '12:00' }, { ini: '13:00', fim: '14:00' }], [], [], [], []] }, 'no máximo 2 turnos');
 erro({ pagamentos: [] }, 'pelo menos uma forma');
 erro({ tempoEntrega: 2 }, 'de 5 a 240 minutos');
+// Ficha fiscal da loja (padrão da casa): CNPJ com DV conferido, CEP e UF saneados
+erro({ fiscal: { cnpj: '11222333000184' } }, 'CNPJ com dígitos inválidos');
+erro({ fiscal: { cnpj: '123' } }, 'CNPJ da loja incompleto');
+erro({ fiscal: { cep: '123' } }, 'CEP da loja incompleto');
+erro({ fiscal: { uf: 'CEX' } }, 'UF da loja inválida');
+const okFiscal = R.validarConfig({}, { fiscal: { cnpj: '11.222.333/0001-81', razaoSocial: 'Empresa Teste LTDA', nomeFantasia: 'Teste', ie: '123456789', cep: '60000-000', logradouro: 'Rua A', numero: '10', complemento: '', bairro: 'Centro', cidade: 'Fortaleza', uf: 'ce' } });
+assert.equal(okFiscal.fiscal.cnpj, '11222333000181');
+assert.equal(okFiscal.fiscal.cep, '60000000');
+assert.equal(okFiscal.fiscal.uf, 'CE');
+assert.equal(okFiscal.fiscal.nomeFantasia, 'Teste');
+assert.deepEqual(R.validarConfig({}, {}).fiscal, R.CONFIG_PADRAO.fiscal);
+
 const ok = R.validarConfig({}, { pagamentos: ['Dinheiro', 'Pix', 'Bitcoin'], aceiteAuto: 1, tempoRetirada: 15 });
 assert.deepEqual(ok.pagamentos, ['Pix', 'Dinheiro']);
 assert.equal(ok.aceiteAuto, true);

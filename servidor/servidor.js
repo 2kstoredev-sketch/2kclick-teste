@@ -1162,7 +1162,7 @@ function criarApp(db, opcoes = {}) {
     '/index.html': 'web/index.html', '/entrar.html': 'web/entrar.html', '/revenda.html': 'web/revenda.html', '/painel.html': 'web/painel.html', '/qr.html': 'web/qr.html',
     '/manifest.webmanifest': 'web/manifest.webmanifest', '/sw.js': 'web/sw.js' };
   // Página da loja com título, descrição e imagem para a prévia do link (WhatsApp, Instagram, Facebook).
-  const CSP = demo => `default-src 'self'; script-src 'self'${demo ? " 'unsafe-inline'" : ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`;
+  const CSP = demo => `default-src 'self'; script-src 'self'${demo ? " 'unsafe-inline'" : ''}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://publica.cnpj.ws; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`;
   const escHtml = t => String(t ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   function servirLoja(req, res, slug, mesa = null) {
     const l = lojaPorSlug(slug);

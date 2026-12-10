@@ -629,6 +629,7 @@
   const ORDEM_DIAS = [1, 2, 3, 4, 5, 6, 0]; // segunda primeiro
   function cartaoConfig() {
     const c = loja.config;
+    const f = { cnpj: '', razaoSocial: '', nomeFantasia: '', ie: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', ...(c.fiscal || {}) };
     const hora = (d, n, k) => `<input type="time" class="busca" aria-label="${DIAS[d]}, ${n + 1}º turno, ${k === 'ini' ? 'abre' : 'fecha'}" data-dia="${d}" data-turno="${n}" data-k="${k}" value="${esc(((c.semana[d] || [])[n] || {})[k] || '')}">`;
     return `<div class="cartao" style="margin-bottom:16px" id="cartaoConfig"><h3 style="margin-top:0">${icone('relogio')} Pedidos, pagamento e horário</h3>
       <div class="grade-kpi" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:0">
@@ -652,6 +653,19 @@
       </div>
       <div class="grade-kpi" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin:16px 0 0">
         <div>
+          <h4 style="margin:0 0 6px">Dados da loja (CNPJ busca a ficha completa)</h4>
+          <div class="linha"><label class="campo" style="flex:1">CNPJ da loja<input id="cfgCnpj" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" value="${esc(f.cnpj)}"></label>
+            <label class="campo" style="flex:1">Inscrição estadual<input id="cfgIe" maxlength="20" value="${esc(f.ie)}"></label></div><br>
+          <div class="linha"><label class="campo" style="flex:1">Razão social<input id="cfgRazao" maxlength="120" value="${esc(f.razaoSocial)}"></label>
+            <label class="campo" style="flex:1">Nome fantasia<input id="cfgFantasia" maxlength="120" value="${esc(f.nomeFantasia)}"></label></div><br>
+          <div class="linha"><label class="campo" style="flex:0 0 130px">CEP<input id="cfgCep" inputmode="numeric" maxlength="9" placeholder="00000-000" value="${esc(f.cep)}"></label>
+            <label class="campo" style="flex:1">Logradouro<input id="cfgLogradouro" maxlength="120" value="${esc(f.logradouro)}"></label>
+            <label class="campo" style="flex:0 0 90px">Número<input id="cfgNumero" maxlength="12" value="${esc(f.numero)}"></label></div><br>
+          <div class="linha"><label class="campo" style="flex:1">Complemento<input id="cfgComplemento" maxlength="60" value="${esc(f.complemento)}"></label>
+            <label class="campo" style="flex:1">Bairro<input id="cfgBairro" maxlength="60" value="${esc(f.bairro)}"></label></div><br>
+          <div class="linha"><label class="campo" style="flex:1">Cidade<input id="cfgCidade" maxlength="60" value="${esc(f.cidade)}"></label>
+            <label class="campo" style="flex:0 0 70px">UF<input id="cfgUf" maxlength="2" style="text-transform:uppercase" value="${esc(f.uf)}"></label></div>
+          <p class="sub" id="fiscalStatus" style="font-size:13px;margin:6px 0 12px">Ao sair do CNPJ, o sistema busca razão social, fantasia, endereço e inscrição estadual. Ao sair do CEP, busca o endereço. O que você já digitou nunca é apagado; sem internet, preencha à mão.</p>
           <h4 style="margin:0 0 6px">Endereço da loja e Pix</h4>
           <label class="campo">Endereço da loja (aparece para quem vai retirar, com o mapa)<input id="cfgEndereco" maxlength="160" placeholder="Av. Doutor Theberge, 1118 - Álvaro Weyne" value="${esc(c.endereco)}"></label><br>
           <div class="linha"><label class="campo" style="flex:0 0 150px">Tipo da chave Pix<select id="cfgPixTipo"><option value="">Sem Pix</option>${loja.tiposPix.map(t => `<option ${c.pix.tipo === t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -778,10 +792,59 @@
       KC.aviso('Horário de segunda copiado. Ajuste os dias diferentes e salve.');
     };
     $('#limparHorario').onclick = () => { $$('[data-dia]').forEach(i => { i.value = ''; }); };
+    // Consultas cadastrais do perfil da loja (padrão da casa): CNPJ preenche a ficha completa
+    // (+ IE pela CNPJ.ws) e o CEP preenche o endereço. Nunca sobrescreve o que já foi digitado;
+    // DV inválido nem é consultado; fonte fora do ar = segue manual.
+    const fiscalStatus = msg => { const s = $('#fiscalStatus'); if (s) s.textContent = msg; };
+    const comporEnderecoRetirada = () => {
+      const end = $('#cfgEndereco');
+      if (!end || end.value.trim()) return;
+      const partes = [[$('#cfgLogradouro').value, $('#cfgNumero').value].filter(v => v.trim()).join(', '), $('#cfgBairro').value].filter(v => v.trim());
+      if (partes.length) end.value = partes.join(' - ');
+    };
+    let cnpjConsultado = '';
+    const buscarCnpj = async () => {
+      const bruto = $('#cfgCnpj').value, cnpj = KC.digitos(bruto);
+      if (!cnpj || cnpj === cnpjConsultado) return;
+      if (cnpj.length !== 14) { fiscalStatus('CNPJ incompleto: são 14 dígitos. A busca é feita quando o CNPJ está completo.'); return; }
+      if (!KC.documentoValido(cnpj)) { fiscalStatus('CNPJ com dígitos inválidos. Confira o número — ele não foi consultado.'); return; }
+      cnpjConsultado = cnpj;
+      fiscalStatus('Buscando os dados do CNPJ…');
+      try {
+        const d = await KC.consultarCnpj(cnpj);
+        const n = KC.preencherVazios({ cfgRazao: d.razaoSocial, cfgFantasia: d.nomeFantasia, cfgCep: d.cep, cfgLogradouro: d.logradouro,
+          cfgNumero: d.numero, cfgComplemento: d.complemento, cfgBairro: d.bairro, cfgCidade: d.cidade, cfgUf: d.uf });
+        comporEnderecoRetirada();
+        fiscalStatus(n ? 'Dados do CNPJ preenchidos. Confira e salve.' : 'CNPJ encontrado, mas os campos já estavam preenchidos — nada foi alterado.');
+        const ie = await KC.consultarIe(cnpj, $('#cfgUf').value.trim().toUpperCase() || d.uf);
+        if (ie && !$('#cfgIe').value.trim()) { $('#cfgIe').value = ie; fiscalStatus('Ficha completa preenchida, com a inscrição estadual. Confira e salve.'); }
+      } catch (e) { cnpjConsultado = ''; fiscalStatus(e.message + ' O cadastro continua manual.'); }
+    };
+    let cepConsultado = '';
+    const buscarCep = async () => {
+      const cep = KC.digitos($('#cfgCep').value);
+      if (!cep || cep === cepConsultado) return;
+      if (cep.length !== 8) { fiscalStatus('CEP incompleto: são 8 dígitos.'); return; }
+      cepConsultado = cep;
+      fiscalStatus('Buscando o endereço do CEP…');
+      try {
+        const d = await KC.consultarCep(cep);
+        const n = KC.preencherVazios({ cfgLogradouro: d.logradouro, cfgBairro: d.bairro, cfgCidade: d.cidade, cfgUf: d.uf });
+        comporEnderecoRetirada();
+        fiscalStatus(n ? 'Endereço do CEP preenchido. Confira e salve.' : 'CEP encontrado, mas o endereço já estava preenchido — nada foi alterado.');
+      } catch (e) { cepConsultado = ''; fiscalStatus(e.message); }
+    };
+    $('#cfgCnpj').addEventListener('change', buscarCnpj);
+    $('#cfgCep').addEventListener('change', buscarCep);
     $('#salvarCfg').onclick = KC.tentar(async () => {
+      const cnpjDigitado = KC.digitos($('#cfgCnpj').value);
+      if (cnpjDigitado && !KC.documentoValido(cnpjDigitado)) { KC.aviso('CNPJ com dígitos inválidos. Confira o número ou apague o CNPJ para salvar.', 5000); $('#cfgCnpj').focus(); return; }
+      const fiscal = { cnpj: cnpjDigitado, razaoSocial: $('#cfgRazao').value, nomeFantasia: $('#cfgFantasia').value, ie: $('#cfgIe').value,
+        cep: KC.digitos($('#cfgCep').value), logradouro: $('#cfgLogradouro').value, numero: $('#cfgNumero').value, complemento: $('#cfgComplemento').value,
+        bairro: $('#cfgBairro').value, cidade: $('#cfgCidade').value, uf: $('#cfgUf').value.trim().toUpperCase() };
       const config = { aceiteAuto: $('#cfgAceite').checked, horarioAuto: $('#cfgHorarioAuto').checked,
         tempoEntrega: parseInt($('#cfgTempoEnt').value, 10), tempoRetirada: parseInt($('#cfgTempoRet').value, 10),
-        pagamentos: $$('[data-forma]').filter(i => i.checked).map(i => i.dataset.forma), semana: semana(),
+        pagamentos: $$('[data-forma]').filter(i => i.checked).map(i => i.dataset.forma), semana: semana(), fiscal,
         endereco: $('#cfgEndereco').value, pix: { tipo: $('#cfgPixTipo').value, chave: $('#cfgPixChave').value, titular: $('#cfgPixTitular').value, banco: $('#cfgPixBanco').value },
         freteGratisAcima: KC.reais($('#cfgFrete').value || '0') || 0, agendamento: $('#cfgAgenda').checked,
         antecedencia: parseInt($('#cfgAntecedencia').value, 10), diasAgenda: parseInt($('#cfgDiasAgenda').value, 10),
